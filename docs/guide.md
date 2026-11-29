@@ -978,6 +978,22 @@ Until the voice is heard a circle turns on the button and a line under it says t
 about 10 seconds, everything longer. On the player the circle goes when the player starts, after a minute at the latest.
 Under the buttons is the volume of the player (`speaker`), when it can be set.
 
+**More players.** `speaker` may be a list, e.g. every HomePod of the home. Then the left half under the buttons is a list
+to choose the player (an unavailable one is greyed) and the right half its volume; on a phone the list is above the
+volume. Each device remembers its choice. Another player ends what the one before reads. A script learns the chosen
+player in the field named by `script_speaker_field`: with `script_speaker_field: areas` the script of the example gets
+`areas: media_player.living_homepod` in place of `hall` (a script of announcements that takes an area or an entity in
+it, as here, needs nothing more). Without that field the script keeps its own `script_data`, only the volume and the
+stop follow the list.
+
+```yaml
+    speaker:
+      - media_player.hall_homepod
+      - media_player.living_homepod
+      - media_player.bedroom_homepod
+    script_speaker_field: areas
+```
+
 On the phone the browser plays a recording of the same text-to-speech (`tts`, else the first), with
 <b class="ui">Pause</b> and <b class="ui">Stop</b>. Without any text-to-speech, or when it fails, the browser reads in its
 own voice. Closing the window stops reading on the device; `hide_read_here: true` hides this choice.
@@ -1666,7 +1682,12 @@ intercom:
   text_field: message
   played_field: played          # an empty list = no speaker, which the dashboard says
   upload: /api/intercom/message # a recording: a POST of the WAV, the areas in the address (?areas=a,b)
+  volume_field: volume          # a volume slider above a written message
 ```
+
+With `volume_field` the window of a written message has a slider <b class="ui">Volume of the message</b> above the
+text: the message is played that loud (the script gets 0–1 in that field; the Intercom integration sets it on a
+speaker that can, a voice satellite keeps its own). Each device remembers its level, 50% at first.
 
 With `upload` anyone signed in may record, the account of a tablet on the wall too. Without it a recording goes to
 `media_folder`, which only an administrator may upload to.

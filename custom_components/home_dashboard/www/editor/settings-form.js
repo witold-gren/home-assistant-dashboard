@@ -328,6 +328,7 @@ export const intercomSections = () => [
       { key: "text_field", type: "text", placeholder: "text", labelKey: "editor_intercom_text_field" },
       { key: "file_field", type: "text", placeholder: "file", labelKey: "editor_intercom_file_field" },
       { key: "played_field", type: "text", labelKey: "editor_intercom_played_field" },
+      { key: "volume_field", type: "text", placeholder: "volume", labelKey: "editor_intercom_volume_field", helpKey: "editor_intercom_volume_field_hint" },
       { key: "upload", type: "text", labelKey: "editor_intercom_upload", helpKey: "editor_intercom_upload_hint" },
       { key: "media_folder", type: "text", labelKey: "editor_intercom_media_folder", helpKey: "editor_intercom_media_folder_hint" },
     ],

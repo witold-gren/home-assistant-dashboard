@@ -181,6 +181,8 @@ export function normalizeConfig(config = {}) {
       text_field: "text",
       file_field: "file",
       played_field: null,
+      // The field of the script for the volume of a written message (0-1); with it the card has a slider.
+      volume_field: null,
       // An endpoint that takes the recording and plays it itself (the Intercom integration's `/api/intercom/message`).
       upload: null,
       media_folder: null,

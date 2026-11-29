@@ -7,7 +7,8 @@
 // The window first asks where to read: on the device it was opened on (a phone, a tablet, a Mac) or on the player, when
 // the block has one; then what: one section (`read` of the section) or everything. The player reads by `tts.speak` on
 // `speaker`, or by the script with the text in `script_field` and `script_data` beside it — for a speaker that needs a
-// whole file first (a HomePod); under it is its volume. The device plays a recording of the same text-to-speech in the
+// whole file first (a HomePod); under it is its volume. `speaker` may be a list: then a list beside the volume chooses
+// the player (remembered on the device), and a script gets the chosen one in `script_speaker_field`. The device plays a recording of the same text-to-speech in the
 // browser, or reads in the browser's own voice; `hide_read_here` hides it. Until the voice starts the window says that
 // it is loading. `voice` chooses a voice of the text-to-speech; a script gets it in `script_voice_field`.
 // What is read can come ready from an entity: `speech_entity` of the block for reading everything, `speech_entity` of a section for its own buttons — its attribute `text` (`tekst`), else its state. The
@@ -28,6 +29,7 @@ const WAIT_MS = 60_000;
 const VOLUME_SET = 4;
 // The player reports its level a moment after it is set; the slider must not jump back meanwhile.
 const VOLUME_HOLD_MS = 3000;
+const SPEAKER_KEY = "home-dashboard-text-speaker";
 
 /** What kind of device this is: "phone", "tablet" or "computer". */
 export function deviceKind(view = window) {
@@ -134,7 +136,48 @@ export class HomeDashboardTextBlock extends LitElement {
     _error: { state: true },
     _mode: { state: true },
     _volume: { state: true },
+    _chosenSpeaker: { state: true },
   };
+
+  /** The players of `speaker`: one entity or a list of them. */
+  get _speakers() {
+    const speakers = this.item.speaker;
+    return (Array.isArray(speakers) ? speakers : [speakers]).filter(Boolean);
+  }
+
+  get _speakerKey() {
+    return `${SPEAKER_KEY}:${this.item.name ?? ""}`;
+  }
+
+  /** The player chosen from the list (remembered on this device), else the first one. */
+  get _speaker() {
+    const speakers = this._speakers;
+    if (speakers.length < 2) return speakers[0];
+    if (this._storedSpeaker === undefined) {
+      try {
+        this._storedSpeaker = localStorage.getItem(this._speakerKey);
+      } catch {
+        this._storedSpeaker = null;
+      }
+    }
+    const chosen = this._chosenSpeaker ?? this._storedSpeaker;
+    return speakers.includes(chosen) ? chosen : speakers[0];
+  }
+
+  // Another player: what the one before reads stops, its volume is not carried over.
+  _chooseSpeaker(event) {
+    const speaker = event.target.value;
+    if (speaker === this._speaker) return;
+    if (this._reading && !this._hereOn) this._stop();
+    clearTimeout(this._volumeHold);
+    this._volume = undefined;
+    this._chosenSpeaker = speaker;
+    try {
+      localStorage.setItem(this._speakerKey, speaker);
+    } catch {
+      // A private window keeps the choice only while it is open.
+    }
+  }
 
   firstUpdated() {
     followRanges(this.renderRoot);
@@ -159,7 +202,8 @@ export class HomeDashboardTextBlock extends LitElement {
 
   async _read(key, sections) {
     this._stopHere();
-    const { speaker, script, script_field: field, script_data: data } = this.item;
+    const { script, script_field: field, script_data: data } = this.item;
+    const speaker = this._speaker;
     const message = messageOf(this.hass, this.item, sections, key === "all");
     this._error = null;
     if (!message) {
@@ -171,6 +215,7 @@ export class HomeDashboardTextBlock extends LitElement {
     try {
       if (script) {
         const variables = { ...(data ?? {}), [field || "message"]: message };
+        if (speaker && this.item.script_speaker_field) variables[this.item.script_speaker_field] = speaker;
         if (this.item.voice && this.item.script_voice_field) variables[this.item.script_voice_field] = this.item.voice;
         await this.hass.callService("script", "turn_on", { entity_id: script, variables });
         return;
@@ -194,8 +239,8 @@ export class HomeDashboardTextBlock extends LitElement {
     this._endWait();
     this._preparing = true;
     this._started = false;
-    this._before = playing(this.hass.states[this.item.speaker]);
-    this._waitTimer = setTimeout(() => this._endWait(), this.item.speaker ? WAIT_MS : 10_000);
+    this._before = playing(this.hass.states[this._speaker]);
+    this._waitTimer = setTimeout(() => this._endWait(), this._speaker ? WAIT_MS : 10_000);
   }
 
   _endWait() {
@@ -205,8 +250,8 @@ export class HomeDashboardTextBlock extends LitElement {
   }
 
   _followSpeaker() {
-    if (!this._reading || this._hereOn || !this.item.speaker) return;
-    const state = this.hass.states[this.item.speaker];
+    if (!this._reading || this._hereOn || !this._speaker) return;
+    const state = this.hass.states[this._speaker];
     if (!this._started && this._waitTimer && playing(state) !== this._before) {
       // The music before it stops first: only what plays after that is the voice.
       this._before = null;
@@ -326,14 +371,14 @@ export class HomeDashboardTextBlock extends LitElement {
     const waiting = this._preparing;
     this._reading = null;
     this._endWait();
-    if (waiting && this.item.script && this.item.speaker) this.hass.callService("script", "turn_off", { entity_id: this.item.script });
-    if (this.item.speaker) this.hass.callService("media_player", "media_stop", { entity_id: this.item.speaker });
+    if (waiting && this.item.script && this._speaker) this.hass.callService("script", "turn_off", { entity_id: this.item.script });
+    if (this._speaker) this.hass.callService("media_player", "media_stop", { entity_id: this._speaker });
     else if (this.item.script) this.hass.callService("script", "turn_off", { entity_id: this.item.script });
   }
 
   get _modes() {
     const modes = this._canReadHere ? ["here"] : [];
-    if (this.item.speaker || this.item.script) modes.push("speaker");
+    if (this._speaker || this.item.script) modes.push("speaker");
     return modes;
   }
 
@@ -402,7 +447,7 @@ export class HomeDashboardTextBlock extends LitElement {
       ${this._reading && this._preparing
         ? html`<p class="loading" role="status" data-text-loading>${this._t("text_loading")}</p>`
         : nothing}
-      ${here ? nothing : this._renderVolume()}
+      ${here ? nothing : this._renderPlayer()}
       ${this._reading
         ? html`<div class="pair">
             ${here && !this._preparing
@@ -416,12 +461,39 @@ export class HomeDashboardTextBlock extends LitElement {
     `;
   }
 
-  _renderVolume() {
-    const state = this.hass.states[this.item.speaker];
+  // With more players a list to choose one, the volume of the chosen one beside it.
+  _renderPlayer() {
+    const speakers = this._speakers;
+    if (speakers.length < 2) return this._renderVolume(true);
+    const chosen = this._speaker;
+    return html`<div class="player" data-text-player>
+      <label class="speakers">
+        <ha-icon icon="mdi:speaker"></ha-icon>
+        <select data-text-speaker aria-label=${this._t("text_choose_speaker")} @change=${this._chooseSpeaker}>
+          ${speakers.map((id) => {
+            const state = this.hass.states[id];
+            const away = !state || state.state === "unavailable";
+            return html`<option value=${id} ?selected=${id === chosen} ?disabled=${away && id !== chosen}>
+              ${state?.attributes?.friendly_name ?? id}${away ? ` (${this._t("text_speaker_away")})` : ""}
+            </option>`;
+          })}
+        </select>
+        <ha-icon class="chevron" icon="mdi:chevron-down"></ha-icon>
+      </label>
+      ${this._renderVolume(false)}
+    </div>`;
+  }
+
+  _renderVolume(named) {
+    const state = this.hass.states[this._speaker];
     if (!state || state.state === "unavailable" || !((state.attributes.supported_features ?? 0) & VOLUME_SET)) return nothing;
     const level = this._volume ?? Math.round((state.attributes.volume_level ?? 0) * 100);
     return html`<label class="volume" data-text-volume>
-      <span><ha-icon icon="mdi:volume-high"></ha-icon>${state.attributes.friendly_name ?? this.item.speaker}<b>${level}%</b></span>
+      <span
+        ><ha-icon icon="mdi:volume-high"></ha-icon>${named ? state.attributes.friendly_name ?? this._speaker : nothing}<b
+          >${level}%</b
+        ></span
+      >
       <input
         type="range"
         min="0"
@@ -443,7 +515,7 @@ export class HomeDashboardTextBlock extends LitElement {
     this._volumeHold = setTimeout(() => (this._volume = undefined), VOLUME_HOLD_MS);
     try {
       await this.hass.callService("media_player", "volume_set", {
-        entity_id: this.item.speaker,
+        entity_id: this._speaker,
         volume_level: this._volume / 100,
       });
     } catch (error) {
@@ -622,6 +694,56 @@ export class HomeDashboardTextBlock extends LitElement {
       }
       .volume input {
         width: 100%;
+      }
+      .player {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .player > :only-child {
+        grid-column: 1 / -1;
+      }
+      /* On a phone the name of a player needs the whole row. */
+      @media (max-width: 520px) {
+        .player {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .speakers {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        border-radius: 22px;
+        background: var(--hd-off);
+        --mdc-icon-size: 20px;
+      }
+      .speakers ha-icon {
+        position: absolute;
+        left: 14px;
+        pointer-events: none;
+      }
+      .speakers .chevron {
+        left: auto;
+        right: 14px;
+      }
+      .speakers select {
+        width: 100%;
+        height: 100%;
+        min-height: 56px;
+        padding: 0 40px 0 42px;
+        border: 0;
+        border-radius: 22px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+        text-overflow: ellipsis;
+      }
+      .speakers select option {
+        color: initial;
       }
       .error {
         margin: 0;

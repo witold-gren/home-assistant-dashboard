@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.2 (2026-11-29)
+
+- **A choice of the player in a block of text**: `speaker` may be a list (e.g. every HomePod of the home); the window
+  then has a list of the players on the left (an unavailable one greyed) and the volume of the chosen one on the right
+  (on a phone the list above it). Each device remembers its choice; another player ends what the one before read.
+  `script_speaker_field` names the field of the script that gets the chosen player. One speaker looks as before. The
+  editor takes a list of speakers and the new field.
+- **The volume of a written intercom message**: with `intercom.volume_field` (`volume` for `intercom.announce`) the
+  window has a slider above the text; the message is played that loud, and each device remembers the level (50% at
+  first). A field in the editor.
+
 ## 1.7.1 (2026-11-28)
 
 - **One frame for every view of the weather window** on a tablet on its side: the chart and the days under it keep

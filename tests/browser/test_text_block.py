@@ -451,6 +451,121 @@ def test_a_player_without_volume_has_no_slider(phone):
     assert phone.locator(f"{SCREEN} [data-text-volume]").count() == 0
 
 
+LIVING = "media_player.living_homepod"
+BEDROOM = "media_player.bedroom_homepod"
+PLAYERS_BLOCK = {**SCRIPT_BLOCK, "speaker": [HALL, LIVING, BEDROOM], "script_speaker_field": "areas"}
+
+
+def open_players(page, block: dict | None = None) -> None:
+    add_entity(page, LIVING, "idle", {**PLAYER, "volume_level": 0.6, "friendly_name": "Salon HomePod"})
+    add_entity(page, BEDROOM, "unavailable", {"friendly_name": "Sypialnia HomePod"})
+    open_player(page, block or PLAYERS_BLOCK)
+
+
+def test_one_speaker_has_no_list_and_its_name_on_the_volume(phone):
+    open_player(phone)
+    choose(phone, "speaker")
+    assert phone.locator(f"{SCREEN} [data-text-speaker]").count() == 0
+    assert "Korytarz HomePod" in phone.locator(f"{SCREEN} [data-text-volume]").inner_text()
+
+
+def test_more_speakers_give_a_list_beside_the_volume(tablet):
+    phone = tablet
+    open_players(phone)
+    choose(phone, "speaker")
+    select = phone.locator(f"{SCREEN} [data-text-speaker]")
+    assert [text.strip() for text in select.locator("option").all_inner_texts()] == [
+        "Korytarz HomePod",
+        "Salon HomePod",
+        "Sypialnia HomePod (niedostępny)",
+    ]
+    assert select.locator(f"option[value='{BEDROOM}']").evaluate("(option) => option.disabled")
+    volume = phone.locator(f"{SCREEN} [data-text-volume]")
+    # The name is in the list, the volume half only has its level; both halves in one row.
+    assert "Korytarz" not in volume.inner_text() and "30%" in volume.inner_text()
+    left, right = select.bounding_box(), volume.bounding_box()
+    assert abs(left["y"] + left["height"] / 2 - (right["y"] + right["height"] / 2)) < 30
+    assert left["x"] < right["x"] and abs(left["width"] - right["width"]) < 40
+    if os.environ.get("TEXT_SHOTS"):
+        phone.screenshot(path=f"{os.environ['TEXT_SHOTS']}/players.png")
+
+
+def test_on_a_phone_the_list_is_above_the_volume(phone):
+    open_players(phone)
+    choose(phone, "speaker")
+    top = phone.locator(f"{SCREEN} [data-text-speaker]").bounding_box()
+    under = phone.locator(f"{SCREEN} [data-text-volume]").bounding_box()
+    assert top["y"] + top["height"] <= under["y"] and top["width"] > 300
+
+
+def test_the_chosen_speaker_reads_sets_its_volume_and_is_remembered(phone):
+    open_players(phone)
+    choose(phone, "speaker")
+    phone.locator(f"{SCREEN} [data-text-speaker]").select_option(LIVING)
+    assert "60%" in phone.locator(f"{SCREEN} [data-text-volume]").inner_text()
+    phone.locator(f"{SCREEN} [data-text-volume] input").evaluate(
+        """(input) => { input.value = 25; input.dispatchEvent(new Event("change", { bubbles: true })); }"""
+    )
+    phone.wait_for_function("window.hass.calls.some((call) => call.service === 'volume_set')")
+    assert phone.evaluate("window.hass.calls.find((call) => call.service === 'volume_set').data") == {
+        "entity_id": LIVING,
+        "volume_level": 0.25,
+    }
+    phone.locator(f"{SCREEN} [data-text-read='all']").click()
+    phone.wait_for_function("window.hass.calls.some((call) => call.domain === 'script')")
+    variables = phone.evaluate("window.hass.calls.find((call) => call.domain === 'script').data.variables")
+    assert variables["areas"] == LIVING
+    phone.locator(f"{SCREEN} [data-text-stop]").click()
+    phone.wait_for_function(
+        f"window.hass.calls.some((c) => c.service === 'media_stop' && c.data.entity_id === '{LIVING}')"
+    )
+    assert phone.evaluate("localStorage.getItem('home-dashboard-text-speaker:Słowo Boże')") == LIVING
+
+
+def test_the_list_starts_at_the_player_chosen_before_on_this_device(phone):
+    phone.evaluate(f"localStorage.setItem('home-dashboard-text-speaker:Słowo Boże', '{LIVING}')")
+    open_players(phone)
+    choose(phone, "speaker")
+    assert phone.locator(f"{SCREEN} [data-text-speaker]").input_value() == LIVING
+    assert "60%" in phone.locator(f"{SCREEN} [data-text-volume]").inner_text()
+
+
+def test_another_speaker_stops_what_the_one_before_reads(phone):
+    open_players(phone)
+    choose(phone, "speaker")
+    phone.locator(f"{SCREEN} [data-text-read='all']").click()
+    phone.wait_for_function("window.hass.calls.some((call) => call.domain === 'script')")
+    phone.locator(f"{SCREEN} [data-text-speaker]").select_option(LIVING)
+    phone.wait_for_function(
+        f"window.hass.calls.some((c) => c.service === 'media_stop' && c.data.entity_id === '{HALL}')"
+    )
+    assert phone.locator(f"{SCREEN} [data-text-stop]").count() == 0
+
+
+def test_without_a_field_for_it_the_script_keeps_its_own_data(phone):
+    open_players(phone, {**PLAYERS_BLOCK, "script_speaker_field": None, "script_data": {"areas": "hall"}})
+    choose(phone, "speaker")
+    phone.locator(f"{SCREEN} [data-text-speaker]").select_option(LIVING)
+    phone.locator(f"{SCREEN} [data-text-read='all']").click()
+    phone.wait_for_function("window.hass.calls.some((call) => call.domain === 'script')")
+    assert (
+        phone.evaluate("window.hass.calls.find((call) => call.domain === 'script').data.variables.areas")
+        == "hall"
+    )
+
+
+def test_tts_speaks_on_the_chosen_speaker(phone):
+    open_players(phone, {**BLOCK, "speaker": [HALL, LIVING], "tts": "tts.piper"})
+    choose(phone, "speaker")
+    phone.locator(f"{SCREEN} [data-text-speaker]").select_option(LIVING)
+    phone.locator(f"{SCREEN} [data-text-read='all']").click()
+    phone.wait_for_function("window.hass.calls.some((call) => call.domain === 'tts')")
+    assert (
+        phone.evaluate("window.hass.calls.find((call) => call.domain === 'tts').data.media_player_entity_id")
+        == LIVING
+    )
+
+
 def test_loading_lasts_until_the_player_plays_and_the_button_goes_out_at_its_end(phone):
     open_player(phone)
     choose(phone, "speaker")

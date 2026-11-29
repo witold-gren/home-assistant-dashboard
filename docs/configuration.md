@@ -735,10 +735,11 @@ shortcuts:
 | `speech_entity` | entity id | none | the text *Read everything* reads: its attribute `text` (`tekst`), else its state; without it (or while it has none) the sections are read |
 | `heading` | entity id | none | its state heads the window, its `date` (or `data`) attribute in `YYYY-MM-DD` under it |
 | `label_entity` | entity id | none | its state is the small line of the badge (a fixed `label` wins) |
-| `speaker` | `media_player` | none | reads aloud through `tts.speak`; the stop button stops it |
+| `speaker` | `media_player` or a list | none | reads aloud through `tts.speak`; the stop button stops it. A list gives a choice of the player beside the volume, remembered on each device |
 | `tts` | `tts` entity | the first | the text-to-speech for `speaker` and for reading on the device |
 | `voice` | voice id | the engine's own | a voice of `tts` for every button; the editor lists the voices of the engine in your language |
 | `script_voice_field` | text | none | the field of `script` that gets `voice` (a script that does not know a voice ignores it) |
+| `script_speaker_field` | text | none | the field of `script` that gets the chosen `speaker` (in place of the same field of `script_data`) |
 | `hide_read_here` | boolean | `false` | hides *Listen on the phone*, which reads on the device the window is open on |
 | `script`, `script_field`, `script_data` | script, text, mapping | none, `message`, none | reads aloud through a script instead: the text in `script_field`, `script_data` beside it |
 
@@ -1050,6 +1051,7 @@ See the guide: [Intercom](guide.md#11-intercom).
 | `text_field` | text | `text` | field of a typed message |
 | `file_field` | text | `file` | field of a recording uploaded to `media_folder` |
 | `played_field` | text | none | field of the answer that lists where it played; empty means no speaker |
+| `volume_field` | text | none | field of the volume of a written message (0-1); with it the window has a volume slider above the text, remembered on each device (`volume` for `intercom.announce`) |
 | `upload` | address | none | an endpoint that takes the WAV (`?areas=a,b`) and plays it; anyone signed in may record |
 | `media_folder` | media source address | none | where recordings go without `upload`; administrators only |
 

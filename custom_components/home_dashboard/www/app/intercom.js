@@ -1,9 +1,11 @@
 // Voice messages to a room or the whole house. Recording needs a secure page and, for the upload to
 // the media library, an administrator; everywhere else the text field takes over, and the keyboard's
-// dictation does the speaking. What plays the message is the user's own script.
+// dictation does the speaking. What plays the message is the user's own script. With `volume_field` the card has a
+// slider above the text: the message is played that loud (0-1 in that field), and the device remembers the level.
 
 import { LitElement, css, html, nothing, svg } from "../vendor/lit-all.min.js";
 import { translate } from "./i18n.js";
+import { followRanges, rangeStyles, syncRanges } from "./range.js";
 
 const MAX_SECONDS = 30;
 const MIN_SECONDS = 0.8;
@@ -18,6 +20,18 @@ const TICK_MS = 500;
 // The live wave of the card: one bar per step, the newest on the right.
 const WAVE_BARS = 56;
 const WAVE_STEP_MS = 70;
+const VOLUME_KEY = "home-dashboard-intercom-volume";
+const DEFAULT_VOLUME = 50;
+
+/** The level of the messages remembered on this device, 0-100. */
+function storedVolume() {
+  try {
+    const value = Number(localStorage.getItem(VOLUME_KEY));
+    return localStorage.getItem(VOLUME_KEY) !== null && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : DEFAULT_VOLUME;
+  } catch {
+    return DEFAULT_VOLUME;
+  }
+}
 
 function writeText(view, offset, text) {
   for (let index = 0; index < text.length; index += 1) view.setUint8(offset + index, text.charCodeAt(index));
@@ -235,11 +249,31 @@ export class HomeDashboardIntercom extends LitElement {
     _wave: { state: true },
     _note: { state: true },
     _seconds: { state: true },
+    _volume: { state: true },
   };
 
   firstUpdated() {
+    followRanges(this.renderRoot);
     if (this.recorder) this._record();
     else this._setText();
+  }
+
+  updated() {
+    syncRanges(this.renderRoot);
+  }
+
+  /** Whether the card sets the volume of the message: the script takes it in `volume_field`. */
+  get _hasVolume() {
+    return Boolean(this.card && this.config?.intercom?.volume_field);
+  }
+
+  _setVolume(event) {
+    this._volume = Number(event.target.value);
+    try {
+      localStorage.setItem(VOLUME_KEY, String(this._volume));
+    } catch {
+      // A private window keeps the level only while it is open.
+    }
   }
 
   disconnectedCallback() {
@@ -307,8 +341,11 @@ export class HomeDashboardIntercom extends LitElement {
 
   _submit(event) {
     event.preventDefault();
-    const text = this.renderRoot.querySelector("input").value.trim();
-    if (text) this._send(async () => ({ [this.config.intercom.text_field]: text }));
+    const text = this.renderRoot.querySelector("form input").value.trim();
+    if (!text) return;
+    const { text_field: textField, volume_field: volumeField } = this.config.intercom;
+    const volume = this._hasVolume ? { [volumeField]: (this._volume ?? storedVolume()) / 100 } : {};
+    this._send(async () => ({ [textField]: text, ...volume }));
   }
 
   // `deliver` sends it another way than the script, as the endpoint of uploads does.
@@ -386,9 +423,18 @@ export class HomeDashboardIntercom extends LitElement {
     `;
   }
 
+  _renderVolume() {
+    const level = this._volume ?? storedVolume();
+    return html`<label class="volume" data-intercom-volume>
+      <span><ha-icon icon=${level ? "mdi:volume-high" : "mdi:volume-off"}></ha-icon>${this._t("intercom_volume")}<b>${level}%</b></span>
+      <input type="range" min="0" max="100" aria-label=${this._t("intercom_volume")} .value=${String(level)} @input=${this._setVolume} />
+    </label>`;
+  }
+
   _renderText() {
     return html`
       ${this._note ? html`<p>${this._note}</p>` : nothing}
+      ${this._hasVolume ? this._renderVolume() : nothing}
       <form @submit=${this._submit}>
         <input enterkeyhint="send" autocomplete="off" placeholder=${this._t("intercom_text")} autofocus />
         <button class="send" data-intercom-send>${this._t("intercom_send")}</button>
@@ -414,7 +460,9 @@ export class HomeDashboardIntercom extends LitElement {
     return this._renderStatus("mdi:alert-circle-outline", this._note, this._close);
   }
 
-  static styles = css`
+  static styles = [
+    rangeStyles,
+    css`
     :host {
       display: block;
       width: 100%;
@@ -469,7 +517,29 @@ export class HomeDashboardIntercom extends LitElement {
       align-items: center;
       gap: 8px;
     }
-    input {
+    .volume {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: var(--hd-off, rgba(255, 255, 255, 0.12));
+    }
+    .volume span {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      --mdc-icon-size: 20px;
+    }
+    .volume b {
+      margin-left: auto;
+      font-weight: 500;
+    }
+    .volume input {
+      width: 100%;
+    }
+    form input {
       flex: 1;
       min-width: 0;
       box-sizing: border-box;
@@ -575,5 +645,6 @@ export class HomeDashboardIntercom extends LitElement {
       width: 100%;
       margin-top: auto;
     }
-  `;
+  `,
+  ];
 }

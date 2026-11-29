@@ -980,6 +980,22 @@ Zanim głos się odezwie, na przycisku kręci się kółko, a pod nim jest infor
 tekstu trwa około 10 sekund, całości dłużej. Na odtwarzaczu kółko znika, gdy odtwarzacz zacznie grać, a najpóźniej po
 minucie. Pod przyciskami jest suwak głośności odtwarzacza (`speaker`), jeśli obsługuje on ustawianie głośności.
 
+**Kilka odtwarzaczy.** `speaker` może być listą, np. wszystkich HomePodów w domu. Wtedy pod przyciskami lewa połowa to
+lista do wyboru odtwarzacza (niedostępny jest wyszarzony), a prawa to jego głośność; na telefonie lista jest nad
+suwakiem. Każde urządzenie pamięta swój wybór. Zmiana odtwarzacza kończy to, co czytał poprzedni. Skrypt dostaje wybrany
+odtwarzacz w polu wskazanym przez `script_speaker_field`: przy `script_speaker_field: areas` skrypt z przykładu dostaje
+`areas: media_player.living_homepod` zamiast `hall` (skrypt komunikatów, który przyjmuje obszar albo encję z obszaru,
+tak jak tu, nie potrzebuje nic więcej). Bez tego pola skrypt zostaje przy swoim `script_data`, a za listą idą tylko
+głośność i zatrzymanie.
+
+```yaml
+    speaker:
+      - media_player.hall_homepod
+      - media_player.living_homepod
+      - media_player.bedroom_homepod
+    script_speaker_field: areas
+```
+
 Na telefonie nagranie tą samą zamianą tekstu na mowę (`tts`, inaczej pierwszą) odtwarza przeglądarka, z przyciskami
 <b class="ui">Wstrzymaj</b> i <b class="ui">Zatrzymaj</b>. Bez zamiany tekstu na mowę albo gdy zawiedzie, czyta własnym
 głosem. Zamknięcie okna kończy czytanie na urządzeniu; `hide_read_here: true` ukrywa ten wybór.
@@ -1661,7 +1677,12 @@ intercom:
   text_field: message
   played_field: played          # pusta lista = brak głośnika, dashboard to zgłasza
   upload: /api/intercom/message # nagranie: POST z WAV, obszary w adresie (?areas=a,b)
+  volume_field: volume          # suwak głośności nad wpisywaną wiadomością
 ```
+
+Z `volume_field` okno wpisywanej wiadomości ma nad tekstem suwak <b class="ui">Głośność wiadomości</b>: wiadomość zagra
+z tą głośnością (skrypt dostaje 0–1 w tym polu; integracja Intercom ustawia ją na głośniku, który to umie, a satelita
+głosowy zostaje przy swojej). Każde urządzenie pamięta swój poziom, na początku 50%.
 
 Z `upload` nagrywać może każdy zalogowany, także konto tabletu na ścianie. Bez tej opcji nagranie trafia do
 `media_folder`, do którego pliki może wgrać tylko administrator.

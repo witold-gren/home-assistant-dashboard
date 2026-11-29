@@ -734,10 +734,11 @@ shortcuts:
 | `sections` | lista `{entity, name, read, speech_entity}` | brak | każda to encja: jej stan to mała linia nad tekstem, atrybuty to tekst; `read: true` daje sekcji własny przycisk czytania na głos; `speech_entity` — encja, której tekst czytają jej przyciski |
 | `heading` | id encji | brak | jej stan jest nagłówkiem okna, a atrybut `date` (albo `data`) w formacie `RRRR-MM-DD` stoi pod nim |
 | `label_entity` | id encji | brak | jej stan to mała linia odznaki (stały `label` ma pierwszeństwo) |
-| `speaker` | `media_player` | brak | czyta na głos przez `tts.speak`; przycisk zatrzymania go zatrzymuje |
+| `speaker` | `media_player` albo lista | brak | czyta na głos przez `tts.speak`; przycisk zatrzymania go zatrzymuje. Lista daje wybór odtwarzacza obok głośności, zapamiętany na każdym urządzeniu |
 | `tts` | encja `tts` | pierwsza | zamiana tekstu na mowę dla `speaker` i dla przycisków *Słuchaj* |
 | `voice` | id głosu | domyślny silnika | głos `tts` dla wszystkich przycisków; edytor podaje listę głosów silnika w Twoim języku |
 | `script_voice_field` | tekst | brak | pole skryptu `script`, które dostaje `voice` (skrypt bez głosu je pomija) |
+| `script_speaker_field` | tekst | brak | pole skryptu `script`, które dostaje wybrany `speaker` (zamiast tego samego pola z `script_data`) |
 | `speech_entity` | id encji | brak | tekst, który czyta *Czytaj całość*: jej atrybut `text` (`tekst`), inaczej stan; bez niej (albo gdy nie ma tekstu) czytane są sekcje; sekcja też może mieć swoją `speech_entity` dla własnych przycisków |
 | `hide_read_here` | logiczny | `false` | ukrywa *Słuchaj na telefonie*, czyli czytanie na urządzeniu z otwartym oknem |
 | `script`, `script_field`, `script_data` | skrypt, tekst, mapa | brak, `message`, brak | czyta na głos przez skrypt: tekst w polu `script_field`, obok pola z `script_data` |
@@ -1050,6 +1051,7 @@ Więcej w przewodniku: [Intercom](guide.pl.md#11-intercom).
 | `text_field` | tekst | `text` | pole z wpisaną wiadomością |
 | `file_field` | tekst | `file` | pole z nagraniem wysłanym do `media_folder` |
 | `played_field` | tekst | brak | pole odpowiedzi z listą miejsc, gdzie zagrało; pusta to brak głośnika |
+| `volume_field` | tekst | brak | pole z głośnością wpisanej wiadomości (0-1); z nim okno ma suwak głośności nad tekstem, zapamiętany na każdym urządzeniu (`volume` dla `intercom.announce`) |
 | `upload` | adres | brak | punkt, który przyjmuje WAV (`?areas=a,b`) i go odtwarza; nagrywa każdy zalogowany |
 | `media_folder` | adres źródła mediów | brak | dokąd idą nagrania bez `upload`; tylko administratorzy |
 

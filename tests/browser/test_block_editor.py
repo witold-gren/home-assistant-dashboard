@@ -374,3 +374,23 @@ def test_a_block_of_text_chooses_a_voice_on_the_tablet(phone):
     fill(phone, "script_voice_field", "voice")
     block = saved(phone)["shortcuts"][0]
     assert block["voice"] == "pl_PL-gosia-medium" and block["script_voice_field"] == "voice"
+
+
+def test_a_block_of_text_takes_more_speakers_and_a_field_for_the_chosen_one_on_the_tablet(phone):
+    text = {
+        "kind": "text",
+        "name": "Słowo",
+        "icon": "mdi:book",
+        "speaker": "media_player.hall",
+        "sections": [{"entity": "sensor.a"}],
+    }
+    add_entity(phone, "sensor.a", "Tekst")
+    open_block(phone, [text], "Słowo")
+    speakers = phone.locator(f"{EDITOR} [data-block-field='speaker']")
+    assert speakers.locator("input").first.input_value() == "media_player.hall"
+    phone.locator(f"{EDITOR} [data-block-add='speaker']").click()
+    speakers.locator("input").nth(1).fill("media_player.living")
+    fill(phone, "script_speaker_field", "areas")
+    block = saved(phone)["shortcuts"][0]
+    assert block["speaker"] == ["media_player.hall", "media_player.living"]
+    assert block["script_speaker_field"] == "areas"

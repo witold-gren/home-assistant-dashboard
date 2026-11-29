@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .test_layout import INTERCOM
+from .test_layout import INTERCOM, calls
 from .test_page import mount
 
 SHEET = "home-dashboard-sheet"
@@ -166,3 +166,56 @@ def test_closing_the_window_drops_the_recording_at_once(phone):
         "document.querySelector('home-dashboard-chrome').shadowRoot.querySelector('home-dashboard-sheet')._close()"
     )
     assert "cancel" in phone.evaluate("window.recorderLog")
+
+
+# The volume of a written message ---------------------------------------------------------------------
+TEXT_CARD = """() => document.querySelector('home-dashboard-chrome').open({ type: 'sheet', sheet: {
+    kind: 'intercom', areas: ['area_a'], label: 'Salon' } })"""
+
+
+def open_text_card(page, **intercom) -> None:
+    mount(page, {"intercom": {**INTERCOM, "areas": ["area_a"], **intercom}})
+    page.evaluate(TEXT_CARD)
+    page.wait_for_selector(f"{CARD}[data-intercom-state='text']")
+
+
+def send_text(page, text: str) -> dict:
+    page.locator(f"{CARD} form input").fill(text)
+    page.locator(f"{CARD} [data-intercom-send]").click()
+    page.wait_for_selector(f"{CARD}[data-intercom-state='sent']")
+    return calls(page)[-1]["message"]["service_data"]
+
+
+def set_volume(page, value: int) -> None:
+    page.locator(f"{CARD} [data-intercom-volume] input").evaluate(
+        """(input, value) => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }""",
+        value,
+    )
+
+
+def test_without_a_field_for_it_there_is_no_volume(phone):
+    open_text_card(phone)
+    assert phone.locator(f"{CARD} [data-intercom-volume]").count() == 0
+    assert send_text(phone, "Obiad") == {"rooms": ["area_a"], "message": "Obiad"}
+
+
+def test_the_volume_is_above_the_text_and_goes_with_the_message(tablet):
+    open_text_card(tablet, volume_field="volume")
+    volume = tablet.locator(f"{CARD} [data-intercom-volume]")
+    assert "Głośność wiadomości" in volume.inner_text() and "50%" in volume.inner_text()
+    assert (
+        volume.bounding_box()["y"] + volume.bounding_box()["height"]
+        <= tablet.locator(f"{CARD} form").bounding_box()["y"]
+    )
+    set_volume(tablet, 80)
+    assert "80%" in volume.inner_text()
+    assert send_text(tablet, "Kolacja") == {"rooms": ["area_a"], "message": "Kolacja", "volume": 0.8}
+
+
+def test_the_device_remembers_the_volume(phone):
+    phone.evaluate("localStorage.setItem('home-dashboard-intercom-volume', '30')")
+    open_text_card(phone, volume_field="volume")
+    assert "30%" in phone.locator(f"{CARD} [data-intercom-volume]").inner_text()
+    set_volume(phone, 65)
+    assert phone.evaluate("localStorage.getItem('home-dashboard-intercom-volume')") == "65"
+    assert send_text(phone, "Chodź")["volume"] == 0.65
