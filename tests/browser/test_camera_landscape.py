@@ -113,7 +113,8 @@ def test_a_tap_on_the_picture_puts_both_bars_away(phone):
     phone.wait_for_timeout(400)
     assert box(phone, DAYS)["y"] >= 0 and box(phone, TIMELINE)["y"] < 402
     phone.mouse.click(437, 200)
-    phone.wait_for_timeout(400)
+    # A tap waits 300 ms for a second one (a double tap zooms), then the bars slide away.
+    phone.wait_for_timeout(750)
     assert box(phone, DAYS)["y"] + box(phone, DAYS)["height"] <= 0
     assert box(phone, TIMELINE)["y"] >= 402
 

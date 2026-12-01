@@ -522,6 +522,27 @@ it differs from the version now; <b class="ui">Take back as a draft</b> makes it
 
 ![History: a version and how it differs](screenshots/en/editor-history.png)
 
+### Copies of people's layouts {#people-backups}
+
+History covers the shared settings only. Each person's own layout (**My layout**: backgrounds, order and hidden rooms,
+cameras, chips and scenes, favourites, look, start page) is in their data in Home Assistant, and one tap on
+<b class="ui">Restore the shared layout</b> empties it. So every day at 03:15 (and once after a start, when the day has
+no copy yet) the integration copies every person's layout and keeps the copies for 14 days.
+
+In the tree, among the settings under <b class="ui">Access of people</b>, <b class="ui">Copies of people's layouts</b>
+(administrators only):
+
+- days, newest first, each person with what their layout holds (e.g. *Backgrounds 18 · Hidden rooms 2*) and *as now*
+  when nothing changed since that day;
+- <b class="ui">Show</b> shows the saved layout (JSON);
+- <b class="ui">Restore</b>, after a question, gives the person the layout of that day at once on all their devices,
+  without restarting Home Assistant: their open dashboards listen to their data, so they do not save the old one over it;
+- what the person had just before goes to <b class="ui">Before the last restore</b>, where <b class="ui">Undo</b> gives
+  it back;
+- <b class="ui">Copy now</b> replaces today's copy with the layouts as they are, e.g. before bigger changes.
+
+The copies are in `.storage/home_dashboard.backups`. Only people with something of their own are copied.
+
 ### Page variants {#page-variants}
 
 A variant is another version of one page, Home or a room, to try out without touching the published one. It holds

@@ -3,12 +3,17 @@ what they opened and switched, for a day and hours."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 import re
 
 import pytest
 
 from .test_shortcuts import mount_admin
+
+# The days of the data are in November 2026: the month picker opens at the month of today, so a test that taps those
+# days runs on a day of that month (on the first of a month only one day could be chosen).
+NOV_20 = datetime(2026, 11, 20, 12, 0).timestamp()
 
 CHROME = "document.querySelector('home-dashboard-chrome')"
 PANEL = "home-dashboard-activity"
@@ -239,6 +244,7 @@ def test_a_preset_range_and_the_arrows_ask_for_their_moments(tablet):
 
 
 def test_a_range_of_its_own_is_chosen_in_the_window(tablet):
+    tablet.clock.set_fixed_time(NOV_20)
     open_panel(tablet, DATA)
     tablet.wait_for_selector(f"{PANEL} [data-entry]")
     tablet.locator(f"{PANEL} [data-range]").click()
@@ -506,6 +512,7 @@ def test_on_a_phone_the_picker_of_the_range_fits_the_screen(phone):
 
 
 def test_the_month_picks_a_range_of_days_and_a_whole_last_day(tablet):
+    tablet.clock.set_fixed_time(NOV_20)
     open_panel(tablet, DATA)
     tablet.wait_for_selector(f"{PANEL} [data-entry]")
     tablet.locator(f"{PANEL} [data-range]").click()

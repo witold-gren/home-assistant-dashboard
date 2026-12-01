@@ -31,6 +31,30 @@ export function ttsAnswer(message) {
   return null;
 }
 
+/**
+ * Schedule helpers a test sets in `window.schedules` (by id): reading and saving them, noted in
+ * `window.scheduleCalls`; a test sets `window.scheduleFails` and saving fails. Undefined for anything else.
+ */
+export function scheduleAnswer(message) {
+  const note = () => (globalThis.scheduleCalls = [...(globalThis.scheduleCalls ?? []), message]);
+  if (message.type === "config/entity_registry/get" && message.entity_id?.startsWith("schedule.")) {
+    note();
+    return { entity_id: message.entity_id, unique_id: message.entity_id.slice("schedule.".length) };
+  }
+  if (message.type === "schedule/list") {
+    note();
+    return structuredClone(Object.values(globalThis.schedules ?? {}));
+  }
+  if (message.type === "schedule/update") {
+    note();
+    if (globalThis.scheduleFails) throw new Error(globalThis.scheduleFails);
+    const { type, schedule_id: id, ...fields } = message;
+    globalThis.schedules[id] = { id, ...fields };
+    return structuredClone(globalThis.schedules[id]);
+  }
+  return undefined;
+}
+
 export function createHass(snapshot, overrides = {}) {
   const calls = [];
   return {
@@ -51,6 +75,8 @@ export function createHass(snapshot, overrides = {}) {
     callWS: async (message) => {
       if (message.type === "frontend/get_user_data") return null;
       if (message.type === "config/entity_registry/get_entries") return {};
+      const schedule = scheduleAnswer(message);
+      if (schedule !== undefined) return schedule;
       const tts = ttsAnswer(message);
       if (tts) return tts;
       // What the household opens (usage.js) goes to a list of its own, so tests of calls see only theirs.

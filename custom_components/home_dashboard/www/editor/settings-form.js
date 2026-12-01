@@ -11,6 +11,7 @@ import { translate } from "../app/i18n.js";
 import { getAt, setAt } from "./tree.js";
 import "./schema-form.js";
 import "./access-form.js";
+import "./backups.js";
 
 const TAG = "home-dashboard-editor-settings";
 
@@ -272,6 +273,7 @@ export const cameraSections = () => [
       { key: "controls", type: "map", valueList: "entities", labelKey: "editor_cameras_controls", helpKey: "editor_cameras_controls_hint", placeholder: "camera.…" },
       { key: "talk", type: "select", options: ["intercom", "camera"], optionKey: "editor_cameras_talk", labelKey: "editor_cameras_talk", emptyKey: "editor_look_default" },
       { key: "talk_with", type: "map", labelKey: "editor_cameras_talk_with", helpKey: "editor_cameras_talk_with_hint", placeholder: "auto, go2rtc, intercom, none" },
+      { key: "live_limit", type: "number", min: 30, max: 1800, placeholder: "120", labelKey: "editor_cameras_live_limit" },
       { key: "clip_picker", type: "select", options: ["bar", "zoom"], optionKey: "editor_cameras_clip_picker", labelKey: "editor_cameras_clip_picker", emptyKey: "editor_look_default" },
       { key: "clip_picker_with", type: "map", labelKey: "editor_cameras_clip_picker_with", helpKey: "editor_cameras_clip_picker_with_hint", placeholder: "bar, zoom" },
       {
@@ -374,6 +376,7 @@ export const energySections = (strategy) => [
 export const accessSections = (strategy) => {
   const blocks = blockNames(strategy);
   const entities = Object.keys(strategy?.visibility ?? {});
+  const rooms = (strategy?.layout ?? []).filter((room) => room?.id).map((room) => `room:${room.id}`);
   return [
     { key: "people", titleKey: "access_title", hintKey: "editor_access_section_hint", path: ["access"], custom: "access", fields: [] },
     {
@@ -387,7 +390,7 @@ export const accessSections = (strategy) => {
           labelKey: "editor_visibility_rules",
           helpKey: "editor_visibility_hint",
           addKey: "editor_visibility_add",
-          keyOptions: [...new Set([...blocks.flatMap((name) => [`block:${name}`, `shortcut:${name}`]), ...entities])],
+          keyOptions: [...new Set([...blocks.flatMap((name) => [`block:${name}`, `shortcut:${name}`]), ...rooms, ...entities])],
           valueField: {
             key: "rule",
             type: "object",
@@ -536,6 +539,8 @@ export const homeSections = () => [
 ];
 
 export const SETTINGS_FORMS = {
+  // The daily copies of each person's own layout (backups.js), with their own view.
+  backups: () => [{ key: "backups", titleKey: "editor_tree_backups", path: [], custom: "backups", fields: [] }],
   room_order: roomOrderSections,
   entities: entitySections,
   lights: () => [
@@ -766,7 +771,9 @@ export class HomeDashboardEditorSettings extends LitElement {
           <h3>${this._t(section.titleKey)}<code>${section.path.join(".") || section.fields.map((field) => field.key).join(", ")}</code></h3>
         </summary>
         ${section.hintKey ? html`<p class="hint">${this._t(section.hintKey)}</p>` : nothing}
-        ${section.custom === "access"
+        ${section.custom === "backups"
+          ? html`<home-dashboard-editor-backups .hass=${this.hass}></home-dashboard-editor-backups>`
+          : section.custom === "access"
           ? html`<home-dashboard-editor-access
               .hass=${this.hass}
               .strategy=${this.strategy}

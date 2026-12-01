@@ -53,9 +53,11 @@ def test_the_buttons_are_found_on_the_device_and_a_setting_switch_is_not_a_light
     assert found["night"]["entity"] == "select.slup_night_vision"
 
 
-def test_a_camera_without_them_has_no_row(phone):
+def test_a_camera_without_them_has_only_the_picture_button(phone):
     open_camera(phone, things=())
-    assert phone.locator(f"{SHEET} [data-quick-bar]").count() == 0
+    # The row stays for the button of a picture, which every camera with a live view has; nothing else is in it.
+    assert phone.locator(f"{SHEET} [data-quick-bar] [data-quick]").count() == 0
+    assert phone.locator(f"{SHEET} [data-quick-bar] [data-snap='upright']").count() == 1
 
 
 def test_the_siren_asks_first_then_glows_red_and_a_tap_stops_it(phone):

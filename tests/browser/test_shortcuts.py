@@ -20,7 +20,7 @@ ADMIN_MOUNT = """async ({ dashboard, page, admin }) => {
     window.saved = [];
     window.seen = [];
     window.uploads = [];
-    const { ttsAnswer } = await import("/tests/js/mock-hass.js");
+    const { ttsAnswer, scheduleAnswer } = await import("/tests/js/mock-hass.js");
     const hass = window.dashboard.hass({
         user: { name: "User", is_admin: admin },
         fetchWithAuth: async (url, options) => {
@@ -32,6 +32,8 @@ ADMIN_MOUNT = """async ({ dashboard, page, admin }) => {
             // The voices of text-to-speech for the form of a block of text.
             const tts = ttsAnswer(message);
             if (tts) return tts;
+            const schedule = scheduleAnswer(message);
+            if (schedule !== undefined) return schedule;
             if (message.type === "lovelace/config") {
                 return { strategy: { type: "custom:home-dashboard", ...dashboard } };
             }

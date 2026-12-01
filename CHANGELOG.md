@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.8.0 (2026-12-01)
+
+- **Copies of people's layouts**: every day at 03:15 the integration copies each person's own layout (My layout) and
+  keeps it 14 days; the editor's new node *Copies of people's layouts* (administrators) lists them, shows one, restores
+  it at once on that person's devices and undoes a restore. An open dashboard now listens to its person's data, so a
+  layout changed elsewhere is not saved back over. **Needs a restart of Home Assistant.**
+- **How long a live view plays** (`cameras.live_limit`, seconds, 30–1800, default 120 as before): a battery camera can be
+  watched longer. A field in the editor.
+- **A picture of a camera** from its window (upright beside the recordings button, on its side over the talk button):
+  a frame of the live view while it plays, else one the camera takes (a sleeping eufy camera through its screenshot
+  button). The button greys with a turning circle, then turns light green or light red. The integration keeps the
+  pictures in the media folder (`snapshots/<camera>/<day>/`, new endpoint `/api/home_dashboard/snapshot`, **needs a
+  restart of Home Assistant**); the list of recordings shows them among the clips, with their time, a bin and a
+  download, and a tap shows one whole. A camera that records nothing has the recordings button for its pictures.
+- **Only the picture of a camera**: on its side a tap on the picture hides every button, bar and label over it, and
+  the next tap brings them back; a double tap still zooms.
+- **Download a recording** from the list of recordings: an MP4 named after the camera and its time, through the share
+  sheet of a phone or tablet (Save video) or as a download on a computer. Frigate detections come as MP4 too.
+- **A room for chosen people**: a rule of `visibility` keyed `room:<id>` takes a room of the layout out of the menu and
+  its page for those it leaves out; with `sections` and no `home` tiles the room is a page of the menu only (e.g. a
+  page of switches for cameras taken in for service). The key is offered in the editor's rules.
+- **Switching off without a code** (`tap_off`): a `turn_on_only` tile switched on with `on_pin` switches off at a plain
+  tap. A field in the editor.
+- **A tile with a schedule**: `schedule: schedule.*` on a tile (an automation that works by its hours) opens a window
+  with the switch and the week of the schedule helper. An administrator taps a day and changes its hours, which Home
+  Assistant keeps for every week; others see whether it is on now and when it changes. A field in the editor.
+- Tests: the local server of the browser tests takes more requests at once (newer macOS reset them).
+- Tests: the two tests of the month picker of the activity window run on a fixed day (they failed on the first of a month).
+- Docs: the FAQ entry *Not sent: no speaker is available in that room* says why (a satellite that lost its
+  connection, a HomePod that is off) and how to keep a spare speaker in the room.
+
 ## 1.7.2 (2026-11-29)
 
 - **A choice of the player in a block of text**: `speaker` may be a list (e.g. every HomePod of the home); the window

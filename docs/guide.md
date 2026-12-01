@@ -103,6 +103,7 @@ Rooms appear in the order of `layout`, and the areas it does not cover come afte
 | `tap_toggle: true` | One tap anywhere on the tile toggles it. Good for automations, which would otherwise open a dialog. |
 | `calm: true` | No colour when on, faded when off. For things that are nearly always on. |
 | `action: script.x` | Runs the script instead of toggling. |
+| `schedule: schedule.x` | A tap opens a window with the switch and the week of the schedule it works by. An administrator taps a day, changes its hours (From, To, Add hours, ✕) and saves; the change holds every week. E.g. an automation for a building crew whose hours move when they work longer. |
 | `active_only: true` | Shown only while the device plays. |
 | `turn_on_only: true` | Can only be turned on. With `off_pin: {service: script.x, field: pin}` a keypad turns it off, and the script checks the PIN. |
 
@@ -306,6 +307,10 @@ picture at the full width, the header in the band above it, every button on the 
 camera halfway down it. The camera button in the header brings the other cameras up from the bottom; a drag down
 puts them away.
 
+**Only the picture.** On its side (a phone or a tablet) a tap on the picture hides every button, bar and label over it,
+so its corners can be seen; the next tap brings them back. A double tap still zooms, and a tap with a drawer open (days,
+line of time, other cameras) first closes it. Another window opens with its buttons.
+
 ### Warnings on Home
 
 Warnings are items of the <b class="ui">Status</b> screen. An item with `notify` on also shows as a card on Home, under the chips,
@@ -401,6 +406,20 @@ detections, with their pictures), and reads more days as the list is scrolled to
 camera at that recording: its day is chosen, the line moves to it and it plays. Recorded files on the disk (eufy,
 Neolink) have no pictures of their own, so the dashboard takes a frame from the first second of each file (two files at
 a time) and keeps it on this device: the next time the pictures are there at once.
+
+**A picture** (the camera button: upright right of the recordings button, on its side in the right column over
+the talk button) keeps a picture of the camera with its recordings. While the live view plays it is the frame on the
+screen, at the size of the video; else the camera takes one (a camera on a battery wakes for it, some 15 seconds).
+Meanwhile the button is grey with a turning circle, then light green when the picture is kept or light red when it is
+not, and as it was again. The Home Dashboard integration keeps it in the media folder at
+`snapshots/<camera>/<day>/<time>.jpg`, and the list of recordings shows it among that day's clips with its time only:
+a tap shows it whole, the bin removes it and the arrow downloads it.
+
+**Download** (the arrow in the top right corner of a recording) brings it down as an MP4 named after the camera and
+its time (e.g. `ogrod-slup-2026-12-01-093700.mp4`), for anyone who sees the window. A phone or a tablet opens its share
+sheet (*Save video* puts it in Photos), a computer downloads it. When a phone no longer lets the sheet open after the
+wait for the file, the button turns blue: a tap saves it. A Frigate detection comes as one MP4 too, not the stream a
+phone plays.
 
 ### Recordings on the camera's card
 
@@ -1779,7 +1798,7 @@ script of messages, the rooms to tick and the fields of the call, and <b class="
 of the voltage and the energy storage. **People access** starts with a person, then what they do not see, in the same
 groups as the tablet's window (cameras, rooms, sections, the blocks at the top, lights, media, security, scenes and
 scripts, the rest), with an eye by each. Below are the rules of visibility: an entity, `block:<name>` or
-`shortcut:<name>` and the people who see it (*only*) or do not (*except*). The other nodes are **Rooms: order and
+`shortcut:<name>`, `room:<id>` and the people who see it (*only*) or do not (*except*). The other nodes are **Rooms: order and
 hidden**, **Entities** (added to a room, never shown by themselves, an entity's own name, icon, area or card),
 <b class="ui">Lights</b> (a group for its lamps), <b class="ui">Home page and tablet</b> (weather, security, a tablet left alone going back, the
 layout of the scenes) and the <b class="ui">Music</b>, <b class="ui">Media</b> and <b class="ui">Map</b> pages. So every setting of the dashboard has a form;

@@ -147,17 +147,19 @@ an entity, a [shortcut](#6-shortcuts-and-blocks) or is a whole block (`kind: pan
 | `calm` | `true` | `false` | no colour when on, faded when off; for things that are nearly always on |
 | `tap_toggle` | `true` | `false` | a tap anywhere toggles the entity (`homeassistant.toggle`) and opens nothing |
 | `action` | `domain.service` | none | a tap calls this service, with no data, instead of the usual action |
+| `schedule` | `schedule.*` | none | a tap opens the window: the switch and the week of this schedule helper; an administrator taps a day to change its hours (`schedule/update`, a change holds every week); others see whether it is on now |
 | `active_only` | `true` | `false` | shown only while the entity is active (not off, idle, paused, standby…) |
 | `turn_on_only` | `true` | `false` | a tap only turns it on; once on, nothing happens unless `off_pin` is set |
 | `off_pin` | `{service, field}` | none | with `turn_on_only`: a keypad, the PIN goes to the service in `field` |
 | `on_pin` | `{service, field, data}` | none | with `turn_on_only`: a keypad for switching on too; `data` goes along with the PIN |
+| `tap_off` | `true` | `false` | with `turn_on_only` and no `off_pin`: when it is on, a tap switches it off with no code |
 | `confirm` | `true` | `false` | a `select` or `input_select`: the window marks an option and runs it only on a button |
 | `labels` | mapping option → text | none | a `select` or `input_select`: own names of its options |
 | `shortcut` | name of a shortcut | none | the tile stands for that block; its other keys override the block's |
 | `column` | title of a column | none | with a `kind: host` shortcut: only that machine |
 | `kind` | `panel`, `scale`, `tv` | none | the tile is a block of that kind, see [chapter 6](#6-shortcuts-and-blocks) |
 
-Only one of `turn_on_only`, `tap_toggle` and `action` takes effect, in this order. `tap_toggle` and `action` do
+With `schedule` a tap always opens the window, `tap_toggle` aside. Only one of `turn_on_only`, `tap_toggle` and `action` takes effect, in this order. `tap_toggle` and `action` do
 nothing while the entity is unavailable.
 
 ```yaml
@@ -387,6 +389,7 @@ See the guide: [Cameras](guide.md#5-cameras).
 | `ptz` | mapping camera → setting | `{}` | how a camera turns, see below |
 | `quick` | mapping camera → `{siren, light, night}` | `{}` | own entities of the round buttons, or `none` |
 | `talk_with` | mapping camera → mode | `{}` | `auto`, `go2rtc`, `intercom` or `none` |
+| `live_limit` | seconds (30–1800) | `120` | after so many seconds a live view stops by itself (camera window and camera wall); it saves a battery camera when a window is left open |
 | `clip_picker` | `bar` or `zoom` | `bar` | picking a moment inside a recording: the clip bar over the line, or the line zoomed to the clip |
 | `clip_picker_with` | mapping camera → `bar` or `zoom` | `{}` | the other way for one camera (its picture or its live camera) |
 | `talk` | `intercom` or `camera` | `intercom` | talking in a camera window: the room's intercom or the camera |
@@ -993,7 +996,8 @@ access:
 ### `visibility`
 
 Who sees a tile or a block, wherever it shows, by its key: the entity id, `shortcut:<name>` for a tile that names a
-shortcut, or `block:<name>` for a block.
+shortcut, `block:<name>` for a block, or `room:<id>` for a room of `layout` (it leaves the menu and its page for
+those it leaves out).
 
 | Key | Meaning |
 |---|---|
@@ -1004,6 +1008,25 @@ shortcut, or `block:<name>` for a block.
 visibility:
   light.shelf: {only: [0a1b2c3d4e5f]}
   switch.coffee: {except: [0a1b2c3d4e5f]}
+  room:service: {only: [0a1b2c3d4e5f, 6a7b8c9d0e1f]}
+```
+
+**A page of the menu only.** A room of `layout` with `sections` and no `home` tiles is not on Home; it is in the
+side menu, after the rooms before it in `layout`. With a rule `room:<id>` only chosen people have it, e.g. switches
+for the service of cameras taken in to be charged:
+
+```yaml
+layout:
+  - id: service
+    name: Service
+    sections:
+      - tiles:
+          - entity: input_boolean.camera_service_shed
+            turn_on_only: true
+            on_pin: {service: script.camera_service_with_pin, field: pin, data: {entity_id: input_boolean.camera_service_shed}}
+            tap_off: true
+visibility:
+  room:service: {only: [0a1b2c3d4e5f]}
 ```
 
 ## 11. Tablet status bar

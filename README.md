@@ -665,8 +665,20 @@ speaker in that room.
 **A browser on a large screen goes back to Home by itself** — anything at least 900 px wide counts as a
 tablet. Set `idle: {return_after: 0}`.
 
+**Camera: "The picture was not taken" (the camera button turns red)** — Home Assistant did not keep the picture.
+Most often a camera on a battery did not wake within 45 seconds (a poor signal, a flat battery, a power-saving
+mode); try again, or start the live view and take the picture of it. Other causes: the camera is unavailable in
+Home Assistant, or there is no media folder (`homeassistant: media_dirs`). The log of Home Assistant says more in a
+line "Picture of camera.… not kept". After updating the integration to the version with pictures, Home Assistant
+needs one restart.
+
 **Intercom: "Not sent: no speaker is available in that room"** — the script found no speaker in that
-room. Check that the speaker is available.
+room that worked at the time. With the Intercom integration the first working speaker of the room's list plays
+(Settings → Devices & services → Intercom → Configure); an unavailable one is skipped, and a HomePod that is off or
+unplugged will not play. Most often a voice satellite (e.g. Home Assistant Voice) lost its connection to Home
+Assistant for a while: in Developer tools its `assist_satellite` entity is `unavailable`. Once it is `idle` again,
+send the message once more. So that a room is never left without a voice, add a second speaker to its list as a
+spare.
 
 **A camera is missing from the strip** — it needs an area and must be available. A camera without a
 stored picture must come from a platform in `cameras.snapshot_platforms`.

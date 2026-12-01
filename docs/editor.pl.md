@@ -520,6 +520,27 @@ opublikowania jak każdy inny.
 
 ![Historia: wersja i jej różnice](screenshots/pl/editor-history.png)
 
+### Kopie ustawień osób {#people-backups}
+
+Historia obejmuje tylko wspólne ustawienia. Własny układ każdej osoby (**Mój układ**: tła, kolejność i ukryte pokoje,
+kamery, plakietki i sceny, ulubione, wygląd, strona startowa) jest w jej danych w Home Assistant i jedno dotknięcie
+<b class="ui">Przywróć wspólny układ</b> go czyści. Dlatego integracja codziennie o 03:15 (i raz po starcie, gdy dzień
+nie ma jeszcze kopii) kopiuje układ każdej osoby i trzyma kopie przez 14 dni.
+
+W drzewie, w ustawieniach pod <b class="ui">Dostęp osób</b>, jest <b class="ui">Kopie ustawień osób</b> (tylko dla
+administratorów):
+
+- dni od najnowszego, przy każdej osobie to, co jej układ zawiera (np. *Tła 18 · Ukryte pokoje 2*), i znaczek
+  *jak teraz*, gdy nic się od tego dnia nie zmieniło;
+- <b class="ui">Pokaż</b> wyświetla zapisany układ (JSON);
+- <b class="ui">Przywróć</b>, po pytaniu, oddaje osobie układ z tego dnia od razu na wszystkich jej urządzeniach, bez
+  restartu Home Assistant: otwarte dashboardy tej osoby słuchają zmian jej danych, więc nie nadpiszą go starym;
+- to, co osoba miała tuż przed przywróceniem, trafia do <b class="ui">Przed ostatnim przywróceniem</b>, skąd
+  <b class="ui">Cofnij</b> je oddaje;
+- <b class="ui">Zrób kopię teraz</b> zastępuje dzisiejszą kopię obecnym stanem, np. przed większymi zmianami.
+
+Kopie są w `.storage/home_dashboard.backups`. Kopiowane są tylko osoby, które mają coś własnego.
+
 ### Warianty stron {#page-variants}
 
 Wariant to inna wersja jednej strony, głównej albo pokoju, do wypróbowania bez ruszania obowiązującej. Zawiera tylko

@@ -23,9 +23,15 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+class HarnessServer(ThreadingHTTPServer):
+    """The page asks for dozens of modules at once; the default queue of 5 resets them on newer macOS."""
+
+    request_queue_size = 128
+
+
 @pytest.fixture(scope="session")
 def base_url() -> Iterator[str]:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
+    server = HarnessServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()

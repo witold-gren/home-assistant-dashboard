@@ -40,6 +40,11 @@ export function createEditorServer({ live, dashboards = [{ url_path: "home-dashb
   };
   let clock = 0;
   const stamp = () => new Date(Date.UTC(2026, 10, 13, 10, 0, clock++)).toISOString();
+  const backups = () => {
+    if (!state.backups) throw failure("unknown_command", "Unknown command.");
+    state.backups.undo ??= {};
+    return state.backups;
+  };
   const handle = async (message) => {
     state.sent.push(message);
     const tts = ttsAnswer(message);
@@ -56,6 +61,66 @@ export function createEditorServer({ live, dashboards = [{ url_path: "home-dashb
         return { pictures: state.pictures };
       case "config/auth/list":
         return users;
+      // The daily copies of the people's layouts (backups.py), as a test sets them in `state.backups`
+      // ({ days: { day: { taken, users: { id: { name, value } } } }, current: { id: value }, undo: {} });
+      // without it the integration is the one before a restart, which does not know the commands.
+      case "home_dashboard/backups/list": {
+        const b = backups();
+        const parts = (value) =>
+          Object.fromEntries(
+            Object.entries(value ?? {})
+              .filter(([, part]) => part != null && !(Array.isArray(part) && !part.length) && !(typeof part === "object" && !Object.keys(part).length))
+              .map(([key, part]) => [key, typeof part === "object" ? Object.keys(part).length : 1]),
+          );
+        const same = (id, value) => JSON.stringify(value) === JSON.stringify(b.current[id]);
+        return {
+          keep_days: 14,
+          daily_at: "03:15",
+          undo: Object.entries(b.undo).map(([user_id, entry]) => ({ user_id, name: entry.name, taken: entry.taken, from_day: entry.from_day, summary: parts(entry.value) })),
+          days: Object.keys(b.days)
+            .sort()
+            .reverse()
+            .map((day) => ({
+              day,
+              taken: b.days[day].taken,
+              users: Object.entries(b.days[day].users).map(([user_id, saved]) => ({ user_id, name: saved.name, summary: parts(saved.value), same: same(user_id, saved.value) })),
+            })),
+        };
+      }
+      case "home_dashboard/backups/get": {
+        const b = backups();
+        const value = message.day === "undo" ? b.undo[message.user_id]?.value : b.days[message.day]?.users[message.user_id]?.value;
+        if (value === undefined) throw failure("not_found", "No such copy");
+        return { value: structuredClone(value) };
+      }
+      case "home_dashboard/backups/restore": {
+        const b = backups();
+        if (message.day === "undo") {
+          const entry = b.undo[message.user_id];
+          if (!entry) throw failure("not_found", "No such copy");
+          b.current[message.user_id] = entry.value;
+          delete b.undo[message.user_id];
+        } else {
+          const saved = b.days[message.day]?.users[message.user_id];
+          if (!saved) throw failure("not_found", "No such copy");
+          b.undo[message.user_id] = { name: saved.name, taken: stamp(), from_day: message.day, value: structuredClone(b.current[message.user_id] ?? {}) };
+          b.current[message.user_id] = structuredClone(saved.value);
+        }
+        return { restored: true };
+      }
+      case "home_dashboard/backups/take": {
+        const b = backups();
+        const day = b.today ?? "2026-12-01";
+        b.days[day] = {
+          taken: stamp(),
+          users: Object.fromEntries(
+            Object.entries(b.current)
+              .filter(([, value]) => value && Object.keys(value).length)
+              .map(([id, value]) => [id, { name: b.names?.[id] ?? id, value: structuredClone(value) }]),
+          ),
+        };
+        return { day };
+      }
       case "lovelace/dashboards/list":
         return dashboards.map((item) => ({ ...item, mode: "storage" }));
       case "lovelace/dashboards/create":

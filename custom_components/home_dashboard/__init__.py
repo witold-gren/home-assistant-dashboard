@@ -8,10 +8,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .activity import async_setup_activity, async_unload_activity
+from .backups import async_setup_backups, async_unload_backups
 from .camera_window import async_setup_camera_window, async_unload_camera_window
 from .const import CONF_EDITOR_IN_SIDEBAR, DEFAULT_EDITOR_IN_SIDEBAR, SIGNAL_SETTINGS_UPDATED
 from .editor import async_setup_editor, async_unload_editor
 from .frontend import async_register_frontend, async_unregister_frontend
+from .snapshot import async_setup_snapshot
 from .websocket import websocket_layout_report, websocket_subscribe_settings
 
 
@@ -21,7 +23,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     websocket_api.async_register_command(hass, websocket_subscribe_settings)
     websocket_api.async_register_command(hass, websocket_layout_report)
     async_setup_camera_window(hass)
+    async_setup_snapshot(hass)
     await async_setup_activity(hass)
+    await async_setup_backups(hass)
     await async_setup_editor(hass, _in_sidebar(entry))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
@@ -33,6 +37,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_unload_editor(hass)
     async_unload_camera_window(hass)
     async_unload_activity(hass)
+    await async_unload_backups(hass)
     return True
 
 

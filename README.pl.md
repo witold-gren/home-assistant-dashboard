@@ -667,8 +667,19 @@ wersję albo brakuje bloku `layout`. Odśwież stronę i opisz pokoje w `layout`
 
 **Nie widzę przycisków Intercom** — blok `intercom` nie ma `script`.
 
+**Kamera: „Nie udało się zrobić zdjęcia” (przycisk aparatu robi się czerwony)** — Home Assistant nie zapisał
+zdjęcia. Najczęściej kamera na baterii nie obudziła się w ciągu 45 sekund (słaby zasięg, rozładowana bateria, tryb
+oszczędzania); spróbuj jeszcze raz albo włącz podgląd na żywo i zrób zdjęcie z obrazu. Inne przyczyny to kamera
+niedostępna w Home Assistant albo brak folderu mediów (`homeassistant: media_dirs`). Szczegóły są w logu Home
+Assistant w wierszu „Picture of camera.… not kept”. Po aktualizacji integracji do wersji z tą funkcją potrzebny jest
+jeden restart Home Assistant.
+
 **Intercom: „Nie wysłano: w tym pokoju nie ma dostępnego głośnika”** — skrypt nie znalazł głośnika
-w tym pokoju. Sprawdź, czy głośnik jest dostępny.
+w tym pokoju, który by wtedy działał. Z integracją Intercom gra pierwszy działający głośnik z listy pokoju
+(Ustawienia → Urządzenia i usługi → Intercom → Konfiguruj); niedostępny jest pomijany, a HomePod wyłączony albo
+odłączony od prądu nie odtworzy. Najczęściej satelita głosowy (np. Home Assistant Voice) chwilowo stracił połączenie
+z Home Assistant: w Narzędziach deweloperskich jego encja `assist_satellite` ma stan `unavailable`. Gdy wróci do
+`idle`, wyślij jeszcze raz. Żeby pokój nie zostawał bez głosu, dodaj w jego liście drugi głośnik jako zapasowy.
 
 **Na pasku brakuje kamery** — kamera musi mieć przypisany obszar i być dostępna. Kamera bez
 zapisanego obrazu musi pochodzić z platformy z `cameras.snapshot_platforms`.

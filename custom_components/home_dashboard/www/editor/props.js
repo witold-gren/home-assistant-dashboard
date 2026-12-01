@@ -11,6 +11,8 @@ import "./schema-form.js";
 
 const TAG = "home-dashboard-editor-props";
 const LIST_DOMAINS = ["select", "input_select"];
+// The window of these has a switch, under which the week of a schedule fits.
+const SCHEDULE_DOMAINS = ["automation", "input_boolean", "switch"];
 
 const domainOf = (entity) => String(entity ?? "").split(".")[0];
 
@@ -21,6 +23,7 @@ const blockOf = (strategy, tile) => (strategy.shortcuts ?? []).find((block) => b
 export function tileFields(tile, strategy) {
   const block = blockOf(strategy, tile);
   const list = LIST_DOMAINS.includes(domainOf(tile.entity));
+  const switchable = SCHEDULE_DOMAINS.includes(domainOf(tile.entity));
   return [
     { key: "entity", type: "entity" },
     { key: "shortcut", type: "shortcut" },
@@ -34,7 +37,9 @@ export function tileFields(tile, strategy) {
     { key: "turn_on_only", type: "toggle" },
     tile.turn_on_only && { key: "off_pin", type: "pin" },
     tile.turn_on_only && { key: "on_pin", type: "pin" },
+    tile.turn_on_only && !tile.off_pin && { key: "tap_off", type: "toggle" },
     { key: "action", type: "text", placeholder: "script.example" },
+    (switchable || tile.schedule) && { key: "schedule", type: "entity", placeholder: "schedule.example" },
     list && { key: "confirm", type: "toggle" },
     list && { key: "labels", type: "labels" },
   ].filter(Boolean);

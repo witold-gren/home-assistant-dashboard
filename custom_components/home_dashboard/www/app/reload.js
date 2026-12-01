@@ -64,6 +64,7 @@ export const APP_FILES = [
   "sheet-styles-camera.js",
   "sheet-styles-controls.js",
   "sheet-styles-look.js",
+  "schedule.js",
   "sound.js",
   "state-history.js",
   "status-panel.js",

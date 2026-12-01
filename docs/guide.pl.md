@@ -103,6 +103,7 @@ kolejność i ukrywają pokój bez jego opisywania.
 | `tap_toggle: true` | Jedno dotknięcie całego kafelka przełącza. Dobre dla automatyzacji, które inaczej otwierają okno. |
 | `calm: true` | Bez koloru, gdy włączone, i przygaszone, gdy wyłączone. Dla rzeczy prawie zawsze włączonych. |
 | `action: script.x` | Uruchamia skrypt zamiast przełączać. |
+| `schedule: schedule.x` | Dotknięcie otwiera okno z przełącznikiem i tygodniem harmonogramu, według którego działa. Administrator dotyka dnia, zmienia godziny (Od, Do, Dodaj godziny, ✕) i zapisuje; zmiana obowiązuje w każdym tygodniu. Np. automatyzacja dla ekipy budowlanej, której godziny się przesuwają, gdy pracuje dłużej. |
 | `active_only: true` | Widoczne tylko, gdy urządzenie gra. |
 | `turn_on_only: true` | Można tylko włączyć. Z `off_pin: {service: script.x, field: pin}` wyłącza klawiatura, a PIN sprawdza skrypt. |
 
@@ -303,6 +304,10 @@ Na tablecie w poziomie (ekran dotykowy) okno kamery zajmuje cały ekran, jak na 
 szerokość, nagłówek w pasie nad nim, wszystkie przyciski na obrazie, a pierścień obracania w połowie jego wysokości.
 Przycisk kamery w nagłówku wysuwa z dołu pozostałe kamery, a przeciągnięcie w dół je chowa.
 
+**Sam obraz.** W poziomie (telefon albo tablet) dotknięcie obrazu chowa wszystkie przyciski, paski i napisy nad nim,
+żeby było widać jego rogi; kolejne dotknięcie je przywraca. Podwójne dotknięcie dalej powiększa, a dotknięcie przy
+otwartym panelu (dni, linia czasu, inne kamery) najpierw go zamyka. Kolejne okno otwiera się z przyciskami.
+
 ### Ostrzeżenia na stronie głównej
 
 Ostrzeżenia to elementy ekranu <b class="ui">Status</b>. Element z włączonym `notify` pokazuje się dodatkowo jako karta na stronie
@@ -406,6 +411,20 @@ obrazkami), a kolejne dni doczytuje, gdy lista dojdzie do końca. Dotknięcie wr
 wybiera jego dzień, przesuwa linię czasu i odtwarza je. Pliki nagrań z dysku (eufy, Neolink) nie mają własnych obrazków,
 więc dashboard bierze kadr z pierwszej sekundy pliku (dwa pliki naraz) i zapamiętuje go na tym urządzeniu: przy
 następnym otwarciu miniatury są od razu.
+
+**Zdjęcie** (przycisk aparatu: w pionie na prawo od przycisku nagrań, w poziomie w prawej kolumnie nad przyciskiem
+mówienia) zapisuje zdjęcie z kamery razem z jej nagraniami. Gdy działa podgląd na żywo, jest to klatka z ekranu w
+rozdzielczości wideo; inaczej zdjęcie robi kamera (kamera na baterii musi się obudzić, około 15 sekund). W tym czasie
+przycisk jest szary z kręcącym się kółkiem, potem na chwilę lekko zielony, gdy zdjęcie jest zapisane, albo lekko
+czerwony, gdy się nie udało, i wraca do zwykłego wyglądu. Integracja Home Dashboard zapisuje je w folderze mediów w
+`snapshots/<kamera>/<dzień>/<godzina>.jpg`, a lista nagrań pokazuje je wśród klipów z tego dnia, tylko z godziną:
+dotknięcie pokazuje je w całości, kosz usuwa, a strzałka pobiera.
+
+**Pobierz** (strzałka w prawym górnym rogu nagrania) zapisuje je jako MP4 nazwany od kamery i godziny (np.
+`ogrod-slup-2026-12-01-093700.mp4`); może to każdy, kto widzi okno. Telefon albo tablet otwiera okno udostępniania
+(*Zachowaj wideo* zapisuje do Zdjęć), komputer pobiera plik. Gdy telefon po czekaniu na plik nie pozwoli już otworzyć
+okna udostępniania, przycisk robi się niebieski: dotknięcie zapisuje nagranie. Wykrycie Frigate też przychodzi jako
+jeden plik MP4, a nie strumień, który odtwarza telefon.
 
 ### Nagrania z karty kamery
 
@@ -1777,7 +1796,7 @@ mówienie, okrągłe przyciski, obracanie i encje pod trybikiem każdej kamery).
 pokoje do zaznaczenia i pola wywołania, a <b class="ui">Energia</b> to fazy licznika, zakres napięcia i magazyny energii.
 <b class="ui">Dostęp osób</b> to najpierw osoba, potem to, czego nie widzi, w tych samych grupach co okno na tablecie (kamery, pokoje,
 sekcje, górne bloki, światła, media, ochrona, sceny i skrypty, reszta), z okiem przy każdej pozycji. Niżej reguły
-widoczności: encja, `block:<nazwa>` albo `shortcut:<nazwa>` i osoby, które to widzą (*only*) albo nie widzą (*except*).
+widoczności: encja, `block:<nazwa>`, `shortcut:<nazwa>` albo `room:<id>` i osoby, które to widzą (*only*) albo nie widzą (*except*).
 Pozostałe węzły to <b class="ui">Pokoje: kolejność i ukryte</b>, <b class="ui">Encje</b> (dodane do pokoju, nigdy niepokazywane same, własna nazwa,
 ikona, obszar albo karta encji), <b class="ui">Światła</b> (grupa zamiast lamp), <b class="ui">Strona główna i tablet</b> (pogoda, ochrona, powrót
 zostawionego tabletu, układ scen) oraz strony <b class="ui">Muzyka</b>, <b class="ui">Media</b> i <b class="ui">Mapa</b>. Każde ustawienie dashboardu ma więc

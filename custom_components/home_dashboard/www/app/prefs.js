@@ -23,6 +23,25 @@ export async function loadPrefs(hass) {
   } catch {
     // An older server simply keeps the shared order.
   }
+  follow(hass);
+}
+
+// A change made elsewhere comes in at once: another device of the same person, or a layout an administrator
+// restored from a daily copy (the editor). Without it this page would keep the old layout and save it back over
+// the restored one at its next change.
+function follow(hass) {
+  try {
+    hass.connection
+      ?.subscribeMessage?.(
+        (event) => {
+          if (event && typeof event === "object" && "value" in event) publish(event.value);
+        },
+        { type: "frontend/subscribe_user_data", key: KEY },
+      )
+      ?.catch?.(() => {});
+  } catch {
+    // A server without it: the layout is read once, as before.
+  }
 }
 
 export function savePrefs(hass, value) {

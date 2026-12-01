@@ -25,6 +25,7 @@ import { HomeDashboardWeather } from "./weather.js";
 import { HomeDashboardStatusPanel } from "./status-panel.js";
 import { HomeDashboardHistoryChart } from "./history-chart.js";
 import { HomeDashboardStateHistory } from "./state-history.js";
+import { HomeDashboardSchedule } from "./schedule.js";
 import { HomeDashboardConnections } from "./connections.js";
 
 const PAGES = ["home", "room", "media", "music", "energy", "map"];
@@ -57,6 +58,7 @@ define("home-dashboard-timeline", HomeDashboardTimeline);
 define("home-dashboard-status-panel", HomeDashboardStatusPanel);
 define("home-dashboard-history-chart", HomeDashboardHistoryChart);
 define("home-dashboard-state-history", HomeDashboardStateHistory);
+define("home-dashboard-schedule", HomeDashboardSchedule);
 define("home-dashboard-connections", HomeDashboardConnections);
 
 // The person asked to check a new version gets it instead of the published one, marked so, until they leave it

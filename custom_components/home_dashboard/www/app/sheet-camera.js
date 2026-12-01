@@ -4,12 +4,13 @@ import { html, nothing } from "../vendor/lit-all.min.js";
 import { translate } from "./i18n.js";
 import { createRecorder } from "./intercom.js";
 import { effectiveArea, intercomAreas, intercomReady, liveCameraFor, scaledPicture, TILE_PICTURE } from "./model.js";
-import { localDay, recordingSource } from "./recordings.js";
+import { grabFrame, localDay, recordingSource, takeSnapshot } from "./recordings.js";
 import {
   LANDSCAPE_PHONE,
   LIVE_HEAR_MS,
   LIVE_HEAR_TICK_MS,
   LIVE_LIMIT_MS,
+  liveLimitMs,
   LIVE_WATCH_MS,
   PICTURE_RETRY_MS,
   SOUND_HOLD_MS,
@@ -20,6 +21,9 @@ import { createSoundMixer, hasSound } from "./sound.js";
 import { microphoneReachable, startTalk, TALK_LIMIT_MS } from "./talk.js";
 import { clipFor, PictureZoom } from "./zoom.js";
 import { mediaQuery } from "./media.js";
+
+// How long the button of a picture stays green or red after it was taken.
+const SNAP_SHOWN_MS = 1800;
 
 export const CameraSheets = (Base) =>
   class extends Base {
@@ -38,7 +42,7 @@ export const CameraSheets = (Base) =>
       });
       if (!this._live) return;
       this._engaged(true);
-      this._liveTimer = setTimeout(() => this._stopLive(), LIVE_LIMIT_MS);
+      this._liveTimer = setTimeout(() => this._stopLive(), liveLimitMs(this.config));
       this._hearLive();
     }
 
@@ -397,6 +401,7 @@ export const CameraSheets = (Base) =>
         () => this.renderRoot.querySelector(".stage > .picture, .stage > .live-wrap, .stage > video.clip"),
         (view) => this._showZoom(view),
         (element, box) => this._zoomContent(element, box),
+        () => this._tapPicture(),
       );
       return this._zoomer;
     }
@@ -461,14 +466,63 @@ export const CameraSheets = (Base) =>
       return { left: left - box.left, top: top - box.top, width, height };
     }
 
-    _tapPicture(event) {
-      // A pinch, a move of a zoomed picture or a double tap is not also a tap on the picture.
-      if (this._zoomer?.takeGesture()) return;
-      if (!mediaQuery(LANDSCAPE_PHONE).matches || (!this._daysOpen && !this._lineOpen && !this._camerasOpen)) return;
-      if (event.composedPath().some((node) => node.localName === "button" || node.localName === "select")) return;
-      this._daysOpen = false;
-      this._lineOpen = false;
-      this._camerasOpen = false;
+    // A tap on the picture (zoom.js tells it, a double tap left out; a button over it keeps its own tap). On a screen on
+    // its side it first puts an open drawer away; else it leaves the picture alone, without a button over its corners,
+    // and the next one brings them back. Upright nothing hides.
+    _tapPicture() {
+      if (!this.isConnected || this.sheet?.kind !== "camera" || !mediaQuery(LANDSCAPE_PHONE).matches) return;
+      if (this._daysOpen || this._lineOpen || this._camerasOpen) {
+        this._daysOpen = false;
+        this._lineOpen = false;
+        this._camerasOpen = false;
+        return;
+      }
+      this._bare = !this._bare;
+    }
+
+    // A picture of the camera, kept with its recordings: a frame of the live view while it plays, else one the camera
+    // takes now (a camera on a battery wakes for it, some 15 s). The button greys with a turning circle meanwhile,
+    // then turns a light green, or a light red when it failed, and comes back as it was.
+    _renderSnap(cameraId, where) {
+      if (!cameraId) return nothing;
+      const step = this._snap?.cameraId === cameraId ? this._snap.step : "idle";
+      const label = this._t({ loading: "snap_taking", done: "snap_done", failed: "snap_failed" }[step] ?? "snap_take");
+      return html`<button
+        class="snap-button ${where} ${where === "side" ? "landscape-only" : "quick-button"} ${step}"
+        aria-label=${label}
+        title=${label}
+        data-snap=${where}
+        data-snap-step=${step}
+        ?disabled=${step === "loading"}
+        @click=${(event) => {
+          event.stopPropagation();
+          this._takeSnap(cameraId);
+        }}
+      >
+        ${step === "loading" ? html`<i class="snap-spinner" data-snap-spinner></i>` : html`<ha-icon icon="mdi:camera-iris"></ha-icon>`}
+      </button>`;
+    }
+
+    async _takeSnap(cameraId) {
+      if (this._snap?.step === "loading") return;
+      const sheet = this.sheet;
+      clearTimeout(this._snapTimer);
+      this._snap = { cameraId, step: "loading" };
+      let step = "done";
+      try {
+        // While the live view moves, the frame on the screen; else the camera takes one.
+        const video = this._live && this._liveShown ? this._videos().find((one) => one.videoWidth > 0) : null;
+        const frame = video ? await grabFrame(video) : null;
+        await takeSnapshot(this.hass, cameraId, frame);
+      } catch (error) {
+        step = "failed";
+        console.warn("Home Dashboard: picture not taken", error);
+      }
+      if (this.sheet !== sheet) return;
+      this._snap = { cameraId, step };
+      this._snapTimer = setTimeout(() => {
+        if (this._snap?.step === step) this._snap = null;
+      }, SNAP_SHOWN_MS);
     }
 
     _renderTalk(talk) {

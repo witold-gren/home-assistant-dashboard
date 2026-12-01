@@ -52,7 +52,11 @@ const middle = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
 export class PictureZoom {
   /** `target()` gives the picture element to scale, `onChange(view)` shows a new view. */
-  constructor(target, onChange, content = () => null) {
+  constructor(target, onChange, content = () => null, onTap = null) {
+    // A single tap, once no second one followed (that would be a double tap): wherever it fell, the video of a live
+    // view too, which does not pass a click on.
+    this.onTap = onTap;
+    this.tapTimer = null;
     this.target = target;
     this.onChange = onChange;
     // Where the picture lies in its element, measured while it is not zoomed (a zoomed one has moved).
@@ -166,6 +170,8 @@ export class PictureZoom {
 
   // The last finger lifted at `point`: a tap, or the second tap of a double tap, unless the fingers moved.
   _lifted(point, box, now) {
+    clearTimeout(this.tapTimer);
+    this.tapTimer = null;
     if (this.moved || !box) {
       this.lastTap = null;
       return;
@@ -178,6 +184,12 @@ export class PictureZoom {
       return;
     }
     this.lastTap = { time: now, x: point.x, y: point.y };
+    if (this.onTap) {
+      this.tapTimer = setTimeout(() => {
+        this.tapTimer = null;
+        this.onTap(point);
+      }, DOUBLE_TAP_MS);
+    }
   }
 
   /**

@@ -19,6 +19,11 @@ export const SHEET_DRAG_START_PX = 8;
 export const OWN_GESTURES =
   "[data-slider], .dial, .panel-card, .live, input, textarea, select, iframe, video, home-dashboard-timeline, .stage.zoomed, .cameras-open .thumbs";
 export const LIVE_LIMIT_MS = 120000;
+/** How long a live view plays before it stops by itself: `cameras.live_limit` seconds (30–1800), else 2 minutes. */
+export function liveLimitMs(config) {
+  const seconds = Number(config?.cameras?.live_limit);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(1800, Math.max(30, seconds)) * 1000 : LIVE_LIMIT_MS;
+}
 // How often a waking live view is checked for a moving video.
 export const LIVE_WATCH_MS = 200;
 // Turning a quick button's entity on or off: a siren by its own service, a script by running it, the rest generally.

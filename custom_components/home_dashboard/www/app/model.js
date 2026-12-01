@@ -601,14 +601,24 @@ export function layoutTile(hass, given, roomName, config, layout) {
   if (item.kind === "host") return hostTile(item, shown.name, shown.icon, shown);
   if (item.turn_on_only) {
     const off = hass.states[item.entity].state === "off";
+    // `tap_off`: what a code switches on, a plain tap switches off (a camera back from its service).
+    const freeOff = !off && item.tap_off && !item.off_pin;
     return {
       ...shown,
       iconAction: null,
-      tapAction: off ? (item.on_pin ? "pin" : "call") : item.off_pin ? "pin" : "none",
+      tapAction: off ? (item.on_pin ? "pin" : "call") : item.off_pin ? "pin" : freeOff ? "call" : "none",
       offPin: (off ? item.on_pin : null) ?? item.off_pin ?? null,
       expect: off ? "on" : "off",
-      call: off && !item.on_pin ? serviceCall(["homeassistant", "turn_on"], item.entity) : null,
+      call: off && !item.on_pin
+        ? serviceCall(["homeassistant", "turn_on"], item.entity)
+        : freeOff
+          ? serviceCall(["homeassistant", "turn_off"], item.entity)
+          : null,
     };
+  }
+  // A tile with the hours it works by opens its window: switched there, its week beside it.
+  if (item.schedule) {
+    return { ...shown, tapAction: "sheet", sheetOptions: { ...shown.sheetOptions, schedule: item.schedule } };
   }
   if (item.tap_toggle && tile.available) {
     return { ...shown, tapAction: "call", call: serviceCall(["homeassistant", "toggle"], item.entity), quiet: true };
@@ -936,7 +946,11 @@ function hiddenInRoom(config, roomId) {
 export function personalize(config, userId, prefs = {}) {
   const rule = config.access[userId] ?? {};
   const denied = [...(rule.hide ?? []), ...hiddenByRules(config, userId)];
-  const deniedRooms = rule.rooms ?? [];
+  // A room of the layout with a rule of visibility (`room:<id>`) is not there for those it leaves out.
+  const deniedRooms = [
+    ...(rule.rooms ?? []),
+    ...denied.filter((key) => key.startsWith("room:")).map((key) => key.slice("room:".length)),
+  ];
   const deniedAreas = config.layout
     .filter((room) => deniedRooms.includes(room.id))
     .flatMap((room) => room.areas ?? [])

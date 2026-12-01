@@ -384,7 +384,7 @@ export const EntitySheets = (Base) =>
         ${this._renderHeader(this.sheet.name ?? attributes.friendly_name)}
         <div class="body center">
           <button
-            class="big-switch ${on ? "on" : ""} ${power ? "short" : ""}"
+            class="big-switch ${on ? "on" : ""} ${power || this.sheet.schedule ? "short" : ""}"
             role="switch"
             aria-checked=${on}
             aria-label=${this.sheet.name ?? attributes.friendly_name}
@@ -412,6 +412,9 @@ export const EntitySheets = (Base) =>
           automation && { icon: "mdi:history", text: this._lastTriggered(attributes.last_triggered) },
         ])}
         ${power ? this._renderSwitchPower(power) : nothing}
+        ${this.sheet.schedule
+          ? html`<home-dashboard-schedule class="sheet-schedule" .hass=${this.hass} .entity=${this.sheet.schedule}></home-dashboard-schedule>`
+          : nothing}
       `;
     }
 

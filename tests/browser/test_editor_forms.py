@@ -93,6 +93,22 @@ def test_a_tile_has_a_form_with_the_keys_that_apply(desktop):  # noqa: F811
     ]
 
 
+def test_a_switch_tile_offers_a_schedule(desktop):  # noqa: F811
+    open_forms(desktop)
+    from_props = desktop.evaluate(
+        """async () => {
+            const m = await import("/custom_components/home_dashboard/www/editor/props.js");
+            const keys = (tile) => m.tileFields(tile, {}).map((field) => field.key);
+            return [keys({ entity: "automation.crew" }), keys({ entity: "switch.plug" }), keys({ entity: "light.lamp" }),
+                keys({ entity: "light.lamp", schedule: "schedule.crew" })];
+        }"""
+    )
+    assert "schedule" in from_props[0] and "schedule" in from_props[1]
+    assert "schedule" not in from_props[2]
+    # One set by hand stays editable whatever the tile.
+    assert "schedule" in from_props[3]
+
+
 def test_a_name_typed_in_the_form_names_the_tile_and_an_empty_one_removes_the_key(desktop):  # noqa: F811
     open_forms(desktop)
     select(desktop, "layout/0/sections/0/tiles/0")

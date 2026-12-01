@@ -8,6 +8,11 @@ export const controlStyles = css`
     width: 104px;
     height: min(220px, 28vh);
   }
+  /* The week of the hours of a switch: below it, the window scrolls to its end. */
+  .sheet-schedule {
+    flex: none;
+    padding: 8px 16px 16px;
+  }
   .switch-power {
     display: flex;
     flex-direction: column;

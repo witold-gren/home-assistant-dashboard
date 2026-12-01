@@ -175,3 +175,118 @@ def test_a_picture_is_taken_once_and_one_that_failed_is_tried_again(phone):
     assert asked["first"] == asked["again"] == "data:image/jpeg;base64,x"
     assert asked["failed"] is None
     assert asked["taken"] == ["good", "bad", "bad"]
+
+
+# Downloading a recording ------------------------------------------------------------------------------
+MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64
+
+
+def serve_files(page) -> None:
+    page.route("**/media/*.mp4*", lambda route: route.fulfill(status=200, body=MP4, content_type="video/mp4"))
+
+
+def test_a_recording_downloads_as_a_file_named_after_the_camera_and_its_time(phone):
+    open_disk(phone)
+    serve_files(phone)
+    with phone.expect_download() as download:
+        phone.locator(f"{SHEET} [data-disk-clip] [data-download]").last.click()
+    name = download.value.suggested_filename
+    assert name.endswith(f"-{YESTERDAY}-080000.mp4"), name
+    phone.wait_for_selector(f"{SHEET} [data-download-step='done']")
+    # The tap downloads; it does not also open the camera at that recording.
+    assert phone.locator(f"{SHEET} [data-disk-clip]").count() == 2
+
+
+def test_everyone_may_download_not_only_an_administrator(phone):
+    open_camera(phone, admin=False)
+    phone.locator(f"{SHEET} [data-disk-open='upright']").click()
+    phone.wait_for_selector(f"{SHEET} [data-disk-clip]")
+    assert phone.locator(f"{SHEET} [data-download]").count() == 2
+    assert phone.locator(f"{SHEET} [data-remove]").count() == 0
+
+
+SHARE = """({ refuseFirst }) => {
+    window.shared = [];
+    let calls = 0;
+    const plain = window.matchMedia.bind(window);
+    window.matchMedia = (query) => (query === "(pointer: coarse)" ? { matches: true, addEventListener() {}, removeEventListener() {} } : plain(query));
+    navigator.canShare = (data) => Boolean(data?.files?.length);
+    navigator.share = async (data) => {
+        calls += 1;
+        if (refuseFirst && calls === 1) throw new DOMException("No user gesture", "NotAllowedError");
+        window.shared.push(data.files.map((file) => [file.name, file.type]));
+    };
+}"""
+
+
+def test_on_a_phone_the_share_sheet_saves_it(phone):
+    open_disk(phone)
+    serve_files(phone)
+    phone.evaluate(SHARE, {"refuseFirst": False})
+    phone.locator(f"{SHEET} [data-download]").last.click()
+    phone.wait_for_function("window.shared.length === 1")
+    ((name, kind),) = phone.evaluate("window.shared[0]")
+    assert name.endswith("-080000.mp4") and kind == "video/mp4"
+
+
+def test_a_share_sheet_refused_after_the_wait_opens_at_the_next_tap(phone):
+    open_disk(phone)
+    serve_files(phone)
+    phone.evaluate(SHARE, {"refuseFirst": True})
+    button = phone.locator(f"{SHEET} [data-download]").last
+    button.click()
+    phone.wait_for_selector(f"{SHEET} [data-download-step='ready']")
+    assert "dotknij, aby zapisać" in button.get_attribute("aria-label")
+    button.click()
+    phone.wait_for_function("window.shared.length === 1")
+    phone.wait_for_selector(f"{SHEET} [data-download-step='done']")
+
+
+def test_a_recording_that_does_not_come_says_so_and_can_be_tried_again(phone):
+    open_disk(phone)
+    phone.route("**/media/*.mp4*", lambda route: route.fulfill(status=404, body=b""))
+    button = phone.locator(f"{SHEET} [data-download]").last
+    button.click()
+    phone.wait_for_selector(f"{SHEET} [data-download-step='failed']")
+    serve_files(phone)
+    phone.unroute("**/media/*.mp4*")
+    serve_files(phone)
+    with phone.expect_download():
+        button.click()
+
+
+def test_the_name_of_a_downloaded_file(phone):
+    names = phone.evaluate(
+        """async () => {
+            const m = await import("/custom_components/home_dashboard/www/app/recordings.js");
+            const at = new Date(2026, 11, 1, 9, 7, 5).getTime() / 1000;
+            return [m.clipFileName("Ogród Słup", at), m.clipFileName("Szopa Mała", at), m.clipFileName("", at)];
+        }"""
+    )
+    assert names == [
+        "ogrod-slup-2026-12-01-090705.mp4",
+        "szopa-mala-2026-12-01-090705.mp4",
+        "camera-2026-12-01-090705.mp4",
+    ]
+
+
+def test_saving_a_clip_on_a_phone_and_on_a_computer(phone):
+    results = phone.evaluate(
+        """async () => {
+            const m = await import("/custom_components/home_dashboard/www/app/recordings.js");
+            const blob = new Blob(["x"], { type: "video/mp4" });
+            const view = (coarse, share) => ({
+                matchMedia: () => ({ matches: coarse }),
+                navigator: { canShare: () => true, share },
+                URL, document, File,
+            });
+            const shared = await m.saveClip(blob, "a.mp4", view(true, async () => {}));
+            const cancelled = await m.saveClip(blob, "a.mp4", view(true, async () => { throw new DOMException("x", "AbortError"); }));
+            let refused = null;
+            try { await m.saveClip(blob, "a.mp4", view(true, async () => { throw new DOMException("x", "NotAllowedError"); })); }
+            catch (error) { refused = error.name; }
+            const downloaded = await m.saveClip(blob, "a.mp4", view(false, async () => {}));
+            return [shared, cancelled, refused, downloaded];
+        }"""
+    )
+    assert results == ["shared", "cancelled", "NotAllowedError", "downloaded"]

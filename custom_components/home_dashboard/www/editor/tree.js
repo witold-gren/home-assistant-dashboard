@@ -298,6 +298,7 @@ export function buildTree(strategy, hass, language = "en") {
     children: [
       ["appearance", "mdi:palette", "editor_tree_look"],
       ["access", "mdi:account-lock-outline", "editor_tree_access"],
+      ["backups", "mdi:backup-restore", "editor_tree_backups", []],
       ["cameras", "mdi:cctv", "editor_tree_cameras"],
       ["energy", "mdi:lightning-bolt", "editor_tree_energy"],
       ["status_panel", "mdi:dock-left", "editor_tree_status_panel"],

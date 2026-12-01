@@ -183,6 +183,8 @@ function frigateSource(hass, frigate) {
     },
     clipAt: (ranges, time) => clipAt(ranges, time),
     url: (clip) => clipUrl(hass, frigate, clip),
+    // A file to keep: one MP4, not the HLS a phone plays.
+    download: (clip) => clipUrl(hass, frigate, clip, false),
   };
 }
 
@@ -223,7 +225,60 @@ function fileSource(hass, { sn, toggle }, folders) {
       const { url } = await hass.callWS({ type: "media_source/resolve_media", media_content_id: clip.id });
       return hass.hassUrl(url);
     },
+    async download(clip) {
+      return this.url(clip);
+    },
   };
+}
+
+/** The name of a downloaded recording (or picture): the camera, the day and the time it started. */
+export function clipFileName(name, start, extension = "mp4") {
+  const at = new Date(start * 1000);
+  const two = (value) => String(value).padStart(2, "0");
+  const camera = String(name ?? "camera")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[łŁ]/g, "l")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase();
+  const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return `${camera || "camera"}-${day}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}.${extension}`;
+}
+
+/** The file of a recording, fetched whole. */
+export async function fetchClip(url, view = globalThis) {
+  const response = await view.fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.blob();
+}
+
+/**
+ * A fetched recording kept on this device: on a phone or a tablet the share sheet (Save video), elsewhere a file
+ * the browser downloads. Says "shared", "downloaded" or "cancelled"; a share sheet the browser no longer lets open
+ * (the tap is too long ago) throws NotAllowedError, and the next tap opens it.
+ */
+export async function saveClip(blob, name, view = globalThis) {
+  const file = new File([blob], name, { type: blob.type || "video/mp4" });
+  const touch = view.matchMedia?.("(pointer: coarse)").matches;
+  if (touch && view.navigator?.canShare?.({ files: [file] })) {
+    try {
+      await view.navigator.share({ files: [file] });
+      return "shared";
+    } catch (error) {
+      if (error?.name === "AbortError") return "cancelled";
+      throw error;
+    }
+  }
+  const href = view.URL.createObjectURL(file);
+  const link = view.document.createElement("a");
+  link.href = href;
+  link.download = name;
+  view.document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => view.URL.revokeObjectURL(href), 60_000);
+  return "downloaded";
 }
 
 /** The recordings of a camera window: Frigate's, or the recorded live views; null when there are none. */
@@ -1490,4 +1545,112 @@ export class HomeDashboardTimeline extends LitElement {
       }
     `,
   ];
+}
+
+// Pictures of a camera ------------------------------------------------------------------------------
+
+const PHOTO_NAME = /^(\d{2})(\d{2})(\d{2})(?:-\d+)?\.jpg$/;
+export const SNAPSHOT_URL = "/api/home_dashboard/snapshot";
+
+/** Where the integration keeps a camera's pictures in the media folder (snapshot.py): one folder a day. */
+export const snapshotFolder = (cameraId) => `snapshots/${String(cameraId).split(".")[1] ?? cameraId}`;
+
+/** The pictures taken of a camera, by day, as the window of recordings lists them beside its clips. */
+export function photoSource(hass, cameraId) {
+  const browse = async (path) => {
+    for (const root of MEDIA_ROOTS) {
+      try {
+        return await hass.callWS({ type: "media_source/browse_media", media_content_id: `${root}/${snapshotFolder(cameraId)}${path}` });
+      } catch {
+        // Not this folder, or no picture taken yet.
+      }
+    }
+    return null;
+  };
+  return {
+    async days() {
+      const folder = await browse("");
+      return (folder?.children ?? []).map((child) => child.title).filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day));
+    },
+    async day(day) {
+      const folder = await browse(`/${day}`);
+      const [year, month, date] = day.split("-").map(Number);
+      return (folder?.children ?? [])
+        .map((child) => {
+          const match = PHOTO_NAME.exec(child.title);
+          if (!match) return null;
+          const start = new Date(year, month - 1, date, Number(match[1]), Number(match[2]), Number(match[3])).getTime() / 1000;
+          return { start, end: start, id: child.media_content_id, photo: true };
+        })
+        .filter(Boolean);
+    },
+    async url(item) {
+      const { url } = await hass.callWS({ type: "media_source/resolve_media", media_content_id: item.id });
+      return hass.hassUrl(url);
+    },
+  };
+}
+
+/**
+ * The list of the window of recordings: the recordings of the camera (none for a camera that records nothing)
+ * and the pictures taken of it, day by day. `day` gives the clips as before and the pictures beside them.
+ */
+export function diskSource(clips, photos) {
+  const safely = (work, fallback) => work().catch(() => fallback);
+  return {
+    clips,
+    async days() {
+      const [clipDays, photoDays] = await Promise.all([
+        clips ? clips.days() : [],
+        photos ? safely(() => photos.days(), []) : [],
+      ]);
+      return [...new Set([...(clipDays ?? []), ...photoDays])];
+    },
+    async day(day) {
+      const [recorded, pictures] = await Promise.all([
+        clips ? safely(() => clips.day(day), { ranges: [], events: [] }) : { ranges: [], events: [] },
+        photos ? safely(() => photos.day(day), []) : [],
+      ]);
+      return { ...recorded, photos: pictures };
+    },
+    url: (item) => (item.photo ? photos.url(item) : clips.url(item)),
+    download: (item) => (item.photo ? photos.url(item) : clips.download ? clips.download(item) : clips.url(item)),
+  };
+}
+
+/** Keeps a picture of the camera with its recordings: `frame` (a JPEG of the live view), or one it takes now. */
+export async function takeSnapshot(hass, cameraId, frame = null) {
+  const response = await hass.fetchWithAuth(`${SNAPSHOT_URL}?entity_id=${encodeURIComponent(cameraId)}`, {
+    method: "POST",
+    ...(frame ? { body: frame, headers: { "Content-Type": "image/jpeg" } } : {}),
+  });
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(answer?.error ?? `HTTP ${response.status}`);
+  return answer;
+}
+
+/**
+ * A frame of a moving video at its own size, as a JPEG: the next frame the screen shows (a whole one, not one
+ * half decoded), or the present one when the browser cannot wait for it.
+ */
+export async function grabFrame(video, quality = 0.95, view = globalThis) {
+  if (!video?.videoWidth || !video.videoHeight) throw new Error("No picture in the video yet");
+  if (typeof video.requestVideoFrameCallback === "function") {
+    await new Promise((resolve) => {
+      const late = setTimeout(resolve, 500);
+      video.requestVideoFrameCallback(() => {
+        clearTimeout(late);
+        resolve();
+      });
+    });
+  }
+  const canvas = view.document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const context = canvas.getContext("2d");
+  context.imageSmoothingQuality = "high";
+  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No frame"))), "image/jpeg", quality),
+  );
 }

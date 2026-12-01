@@ -61,6 +61,10 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     _volume: { state: true },
     _live: { state: true },
     _liveShown: { state: true },
+    // The picture of a camera alone, without a button over it (a tap on a screen on its side).
+    _bare: { state: true },
+    // A picture being taken in a camera window: {cameraId, step: loading | done | failed}.
+    _snap: { state: true },
     _heard: { state: true },
     _zoomScale: { state: true },
     _quickMenu: { state: true },
@@ -182,6 +186,12 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
       if (cameraId && this.hass.states[cameraId]?.state === "unavailable") this._stopLive();
     }
     if (changed.has("sheet")) {
+      this._bare = false;
+      this._photoShown = null;
+      // A picture still being taken goes on in Home Assistant; the window that opens starts with its button ready.
+      this._snap = null;
+      clearTimeout(this._snapTimer);
+      clearTimeout(this._zoomer?.tapTimer);
       this._picked = null;
       this._quickMenu = null;
       this._tileSize = undefined;
@@ -739,7 +749,12 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     return html`
       <div class="scrim" @click=${this._close}></div>
       <div class="backdrop ${dark ? "dark" : ""} ${whole ? "whole" : ""} ${floating ? "floating" : ""}"></div>
-      <section class="panel ${dark ? "dark" : ""} ${whole ? "whole" : ""} ${floating ? "floating" : ""} ${roomy ? "roomy" : ""}" data-kind=${this.sheet.kind}>
+      <section
+        class="panel ${dark ? "dark" : ""} ${whole ? "whole" : ""} ${floating ? "floating" : ""} ${roomy ? "roomy" : ""} ${this._bare
+          ? "bare"
+          : ""}"
+        data-kind=${this.sheet.kind}
+      >
         <div
           class="grip"
           data-grip

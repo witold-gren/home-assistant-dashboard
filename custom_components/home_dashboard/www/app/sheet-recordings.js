@@ -22,7 +22,7 @@ import { clipPicker,
   scaledPicture,
   TILE_PICTURE,
 } from "./model.js";
-import { localDay, recordingSource } from "./recordings.js";
+import { clipFileName, diskSource, fetchClip, localDay, photoSource, recordingSource, saveClip } from "./recordings.js";
 import {
   CAMERA_CARDS_REFRESH_MS,
   CAMERA_COLUMNS_KEY,
@@ -30,7 +30,7 @@ import {
   DISK_DAYS_AT_ONCE,
   DISK_MIN_CLIPS,
   LANDSCAPE_PHONE,
-  LIVE_LIMIT_MS,
+  liveLimitMs,
   LIVE_WATCH_MS,
   onOff,
   SD_GIVE_UP_MS,
@@ -294,7 +294,8 @@ export const RecordingSheets = (Base) =>
     // tap goes back to the camera at that recording, its day chosen and the line moved to it.
 
     _renderDiskButton(shown, cameraId, recordings, where) {
-      if (!recordings) return nothing;
+      // A camera that records nothing still has the pictures taken of it.
+      if (!recordings && !cameraId) return nothing;
       return html`<button
         class="disk-button ${where} ${where === "side" ? "landscape-only" : "quick-button"}"
         aria-label=${this._t("disk_open")}
@@ -308,7 +309,8 @@ export const RecordingSheets = (Base) =>
 
     async _startDisk() {
       const sheet = this.sheet;
-      const source = recordingSource(this.hass, sheet.entityId, sheet.cameraId, this.config);
+      const clips = recordingSource(this.hass, sheet.entityId, sheet.cameraId, this.config);
+      const source = diskSource(clips, sheet.cameraId ? photoSource(this.hass, sheet.cameraId) : null);
       this._disk = { source, days: null, next: 0, days_loaded: [], loading: true, error: null };
       try {
         const days = [...((await source?.days()) ?? [])].sort().reverse();
@@ -332,7 +334,7 @@ export const RecordingSheets = (Base) =>
       while (next < disk.days.length && (clips < DISK_MIN_CLIPS || loaded.length === 0) && loaded.length < DISK_DAYS_AT_ONCE) {
         const day = disk.days[next++];
         try {
-          const { ranges, events } = await disk.source.day(day);
+          const { ranges, events, photos } = await disk.source.day(day);
           // Frigate keeps one span a day of continuous recording: its detections are what is looked for.
           const items = (events?.length ? events : ranges).map((item) => ({
             start: item.start_time ?? item.start,
@@ -342,6 +344,8 @@ export const RecordingSheets = (Base) =>
             // A file of the folder of recordings can be removed; a Frigate detection cannot.
             id: events?.length ? null : item.id,
           }));
+          // The pictures taken that day, among the clips by their time.
+          for (const photo of photos ?? []) items.push({ ...photo, label: "", thumbnail: null });
           items.sort((a, b) => b.start - a.start);
           if (items.length) loaded.push({ day, items });
           clips += items.length;
@@ -361,7 +365,9 @@ export const RecordingSheets = (Base) =>
       for (const { items } of days) {
         for (const item of items) {
           if (item.thumbnail || !item.id || this._diskThumbs.has(item.id)) continue;
-          clipThumbnail(item.id, () => source.url({ id: item.id })).then((picture) => {
+          // A picture is its own thumbnail.
+          const picture = item.photo ? source.url(item) : clipThumbnail(item.id, () => source.url({ id: item.id }));
+          picture.then((picture) => {
             if (!picture || this.sheet !== sheet) return;
             this._diskThumbs.set(item.id, picture);
             this.requestUpdate();
@@ -433,6 +439,61 @@ export const RecordingSheets = (Base) =>
       `;
     }
 
+    // A recording brought down to this device. A phone may not let the share sheet open after the wait for the file:
+    // the button then says the file is ready, and the next tap saves it.
+    _renderDownload(key, item) {
+      const state = this._downloads?.get(key);
+      const icon = { loading: null, ready: "mdi:content-save-outline", done: "mdi:check", failed: "mdi:alert-circle-outline" }[state?.step] ?? "mdi:download";
+      const label = state?.step === "ready" ? this._t("download_ready") : state?.step === "failed" ? this._t("download_failed") : this._t("download");
+      return html`<button
+        class="download-button ${state?.step ?? ""}"
+        aria-label=${label}
+        title=${label}
+        data-download=${key}
+        data-download-step=${state?.step ?? "idle"}
+        ?disabled=${state?.step === "loading"}
+        @click=${(event) => {
+          event.stopPropagation();
+          this._download(key, item);
+        }}
+      >
+        ${icon ? html`<ha-icon .icon=${icon}></ha-icon>` : html`<i class="spinner" data-download-spinner></i>`}
+      </button>`;
+    }
+
+    async _download(key, item) {
+      this._downloads ??= new Map();
+      const sheet = this.sheet;
+      const set = (state) => {
+        this._downloads.set(key, state);
+        this.requestUpdate();
+      };
+      const name = clipFileName(this.sheet.name, item.start, item.photo ? "jpg" : "mp4");
+      const save = async (blob) => {
+        try {
+          const how = await saveClip(blob, name);
+          set({ step: how === "cancelled" ? "ready" : "done", blob });
+          if (how !== "cancelled") setTimeout(() => this._downloads?.get(key)?.step === "done" && set({ step: "idle" }), 2500);
+        } catch (error) {
+          set(error?.name === "NotAllowedError" ? { step: "ready", blob } : { step: "failed" });
+        }
+      };
+      const known = this._downloads.get(key);
+      if (known?.blob) {
+        await save(known.blob);
+        return;
+      }
+      set({ step: "loading" });
+      try {
+        const url = await this._disk.source.download({ id: item.id, start: item.start, end: item.end, photo: item.photo });
+        const blob = await fetchClip(url);
+        if (this.sheet !== sheet) return;
+        await save(blob);
+      } catch {
+        if (this.sheet === sheet) set({ step: "failed" });
+      }
+    }
+
     async _removeFile(id) {
       await this.hass.callWS({ type: "media_source/local_source/remove", media_content_id: id });
     }
@@ -464,14 +525,22 @@ export const RecordingSheets = (Base) =>
                 <div class="sd-grid">
                   ${items.map(
                     (item) => html`
-                      <div class="sd-clip" data-disk-clip=${item.start} @click=${() => this._change({ ...this.sheet.back, at: item.start })}>
+                      <div
+                        class="sd-clip ${item.photo ? "sd-photo" : ""}"
+                        data-disk-clip=${item.start}
+                        data-disk-photo=${item.photo ? "" : nothing}
+                        @click=${() => (item.photo ? this._showPhoto(item, seconds(item.start)) : this._change({ ...this.sheet.back, at: item.start }))}
+                      >
                         ${item.thumbnail || this._diskThumbs?.get(item.id)
                           ? html`<img src=${item.thumbnail || this._diskThumbs.get(item.id)} alt="" data-disk-thumb />`
                           : html`<ha-icon class="sd-placeholder" icon="mdi:play-circle-outline"></ha-icon>`}
                         <span class="sd-text">
                           <strong>${clock(item.start)}</strong>
-                          <small>${[length(item), item.label].filter(Boolean).join(" · ")}</small>
+                          ${item.photo
+                            ? html`<small class="photo-mark"><ha-icon icon="mdi:camera-outline"></ha-icon></small>`
+                            : html`<small>${[length(item), item.label].filter(Boolean).join(" · ")}</small>`}
                         </span>
+                        ${disk.source?.download ? this._renderDownload(`disk:${item.id ?? item.start}`, item) : nothing}
                         ${item.id
                           ? this._renderRemove(`disk:${item.id}`, seconds(item.start), async () => {
                               await this._removeFile(item.id);
@@ -494,8 +563,37 @@ export const RecordingSheets = (Base) =>
         ${more || disk?.loading || !disk
           ? html`<p class="sd-status disk-more" data-disk-more>${this._t("sd_loading")}</p>`
           : nothing}
-        ${this._renderRemoveAsk()}
+        ${this._renderRemoveAsk()} ${this._renderPhoto()}
       `;
+    }
+
+    // A picture of the list, over the window at its whole size; a tap anywhere closes it.
+    async _showPhoto(item, label) {
+      const sheet = this.sheet;
+      this._photoShown = { label, url: this._diskThumbs?.get(item.id) ?? null };
+      this.requestUpdate();
+      if (!this._photoShown.url) {
+        try {
+          const url = await this._disk.source.url(item);
+          if (this.sheet === sheet && this._photoShown) this._photoShown = { label, url };
+        } catch {
+          this._photoShown = null;
+        }
+        this.requestUpdate();
+      }
+    }
+
+    _renderPhoto() {
+      const shown = this._photoShown;
+      if (!shown) return nothing;
+      const close = () => {
+        this._photoShown = null;
+        this.requestUpdate();
+      };
+      return html`<div class="photo-view" data-photo-view role="dialog" aria-label=${shown.label} @click=${close}>
+        ${shown.url ? html`<img src=${shown.url} alt=${shown.label} />` : html`<i class="spinner"></i>`}
+        <span>${shown.label}</span>
+      </div>`;
     }
 
     // The columns of the window of all cameras: this device's own choice, else the settings'.
@@ -561,7 +659,7 @@ export const RecordingSheets = (Base) =>
         live.timer = setTimeout(() => {
           this._wallPaused = true;
           this._stopWallLive();
-        }, LIVE_LIMIT_MS);
+        }, liveLimitMs(this.config));
       }
     }
 
@@ -812,7 +910,6 @@ export const RecordingSheets = (Base) =>
               ></home-dashboard-recording-days>
           <div
             class="stage ${this._zoomScale > 1 ? "zoomed" : ""}"
-            @click=${this._tapPicture}
             @pointerdown=${this._zoomDown}
             @pointermove=${(event) => event.pointerType !== "touch" && this._pictureZoom.move(event)}
             @pointerup=${(event) => event.pointerType !== "touch" && this._pictureZoom.up(event)}
@@ -910,7 +1007,15 @@ export const RecordingSheets = (Base) =>
             ? html`<p class="hint battery-hint ${this._clip ? "faint" : ""}" data-battery-hint>${this._t("battery_hint")}</p>`
             : nothing}
           ${!this._live && !cameraId ? html`<p class="hint">${this._t("no_live")}</p>` : nothing}
-          ${this._renderCameraThumbs(cameras)} ${this._renderQuick(quick, positions, this._renderDiskButton(shown, cameraId, recordings, "upright"))} ${this._renderSirenAsk(quick, shown.name)}
+          ${this._renderCameraThumbs(cameras)}
+          ${this._renderQuick(
+            quick,
+            positions,
+            cameraId || recordings
+              ? html`${this._renderSnap(cameraId, "upright")}${this._renderDiskButton(shown, cameraId, recordings, "upright")}`
+              : nothing,
+          )}
+          ${this._renderSirenAsk(quick, shown.name)}
           <home-dashboard-timeline
                 @pointerdown=${(event) => this._lineOpen && this._swipeAway(event, () => (this._lineOpen = false), 1)}
                 .hass=${this.hass}
@@ -947,6 +1052,7 @@ export const RecordingSheets = (Base) =>
             <ha-icon icon="mdi:timeline-clock-outline"></ha-icon>
           </button>
           ${this._renderDiskButton(shown, cameraId, recordings, "side")}
+          <span class="landscape-only snap-side ${talk ? "over-talk" : ""}">${this._renderSnap(cameraId, "side")}</span>
         </div>
       `;
     }

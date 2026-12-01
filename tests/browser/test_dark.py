@@ -233,7 +233,9 @@ def test_the_page_subscribes_once_and_stops_when_it_goes(phone):
         return { subscribed, stopped };
     }""")
     each = {"home_dashboard/settings/subscribe": 1, "home_dashboard/camera/subscribe": 1}
-    assert count == {"subscribed": each, "stopped": each}
+    # The person's own layout is followed once for the whole tab (prefs.js keeps it, like the layout itself), so a
+    # layout restored by an administrator arrives even after the dashboard is built again: it is not stopped.
+    assert count == {"subscribed": {**each, "frontend/subscribe_user_data": 1}, "stopped": each}
 
 
 def test_an_older_integration_leaves_the_page_on_automatic(phone):

@@ -148,17 +148,19 @@ encję, [skrót](#6-skróty-i-bloki) albo sam jest całym blokiem (`kind: panel`
 | `calm` | `true` | `false` | bez koloru po włączeniu, przygaszony po wyłączeniu; dla rzeczy prawie zawsze włączonych |
 | `tap_toggle` | `true` | `false` | dotknięcie w dowolnym miejscu przełącza encję (`homeassistant.toggle`), bez okna |
 | `action` | `domena.usługa` | brak | dotknięcie wywołuje tę usługę, bez danych, zamiast zwykłej akcji |
+| `schedule` | `schedule.*` | brak | dotknięcie otwiera okno: przełącznik i tydzień tego pomocnika harmonogramu; administrator dotyka dnia, żeby zmienić jego godziny (`schedule/update`, zmiana obowiązuje co tydzień); pozostali widzą, czy teraz jest włączony |
 | `active_only` | `true` | `false` | widoczny tylko, gdy encja działa (nie off, idle, paused, standby…) |
 | `turn_on_only` | `true` | `false` | dotknięcie tylko włącza; potem nic się nie dzieje, chyba że jest `off_pin` |
 | `off_pin` | `{service, field}` | brak | z `turn_on_only`: klawiatura, PIN trafia do usługi w polu `field` |
 | `on_pin` | `{service, field, data}` | brak | z `turn_on_only`: klawiatura także przy włączaniu; `data` idzie razem z PIN-em |
+| `tap_off` | `true` | `false` | z `turn_on_only` i bez `off_pin`: gdy jest włączony, dotknięcie wyłącza go bez kodu |
 | `confirm` | `true` | `false` | `select` lub `input_select`: okno zaznacza opcję, a uruchamia ją dopiero przycisk |
 | `labels` | mapa opcja → tekst | brak | `select` lub `input_select`: własne nazwy opcji |
 | `shortcut` | nazwa skrótu | brak | kafelek zastępuje ten blok; pozostałe klucze kafelka mają pierwszeństwo |
 | `column` | tytuł kolumny | brak | ze skrótem `kind: host`: tylko ta maszyna |
 | `kind` | `panel`, `scale`, `tv` | brak | kafelek jest blokiem tego rodzaju, patrz [rozdział 6](#6-skróty-i-bloki) |
 
-Z `turn_on_only`, `tap_toggle` i `action` działa tylko jeden, w tej kolejności. `tap_toggle` i `action` nic nie robią,
+Z `schedule` dotknięcie zawsze otwiera okno, bez względu na `tap_toggle`. Z `turn_on_only`, `tap_toggle` i `action` działa tylko jeden, w tej kolejności. `tap_toggle` i `action` nic nie robią,
 gdy encja jest niedostępna.
 
 ```yaml
@@ -388,6 +390,7 @@ Więcej w przewodniku: [Kamery](guide.pl.md#5-kamery).
 | `ptz` | mapa kamera → ustawienie | `{}` | jak obraca się kamera, patrz niżej |
 | `quick` | mapa kamera → `{siren, light, night}` | `{}` | własne encje okrągłych przycisków albo `none` |
 | `talk_with` | mapa kamera → tryb | `{}` | `auto`, `go2rtc`, `intercom` albo `none` |
+| `live_limit` | sekundy (30–1800) | `120` | po tylu sekundach podgląd na żywo wyłącza się sam (okno kamery i ściana kamer); chroni baterię kamery, gdy ktoś zapomni zamknąć okno |
 | `clip_picker` | `bar` albo `zoom` | `bar` | wybór chwili w nagraniu: pasek klipu nad linią albo linia przybliżona do klipu |
 | `clip_picker_with` | mapa kamera → `bar` albo `zoom` | `{}` | inny sposób dla jednej kamery (jej obrazka albo kamery na żywo) |
 | `talk` | `intercom` albo `camera` | `intercom` | mówienie w oknie kamery: intercom pokoju albo głośnik kamery |
@@ -992,7 +995,8 @@ access:
 ### `visibility`
 
 Kto widzi kafelek albo blok, wszędzie tam, gdzie się pokazuje, pod jego kluczem: id encji, `shortcut:<nazwa>` dla
-kafelka wskazującego skrót albo `block:<nazwa>` dla bloku.
+kafelka wskazującego skrót, `block:<nazwa>` dla bloku albo `room:<id>` dla pokoju z `layout` (pomijane osoby nie mają
+go w menu ani jego strony).
 
 | Klucz | Znaczenie |
 |---|---|
@@ -1003,6 +1007,25 @@ kafelka wskazującego skrót albo `block:<nazwa>` dla bloku.
 visibility:
   light.shelf: {only: [0a1b2c3d4e5f]}
   switch.coffee: {except: [0a1b2c3d4e5f]}
+  room:service: {only: [0a1b2c3d4e5f, 6a7b8c9d0e1f]}
+```
+
+**Strona tylko w menu.** Pokój z `layout`, który ma `sections`, a nie ma kafelków `home`, nie pokazuje się na stronie
+głównej; jest w bocznym menu, po pokojach przed nim w `layout`. Z regułą `room:<id>` mają go tylko wybrane osoby, np.
+przełączniki serwisu kamer zabranych do ładowania:
+
+```yaml
+layout:
+  - id: service
+    name: Serwis
+    sections:
+      - tiles:
+          - entity: input_boolean.camera_service_shed
+            turn_on_only: true
+            on_pin: {service: script.camera_service_with_pin, field: pin, data: {entity_id: input_boolean.camera_service_shed}}
+            tap_off: true
+visibility:
+  room:service: {only: [0a1b2c3d4e5f]}
 ```
 
 ## 11. Pasek statusu tabletu

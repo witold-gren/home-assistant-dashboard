@@ -521,8 +521,95 @@ export const cameraStyles = css`
     cursor: pointer;
     --mdc-icon-size: 18px;
   }
+  .download-button {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    --mdc-icon-size: 18px;
+  }
+  .download-button.ready {
+    background: #2b6cb0;
+  }
+  .download-button.failed {
+    background: rgba(229, 56, 59, 0.85);
+  }
+  .download-button .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: download-spin 0.9s linear infinite;
+  }
+  @keyframes download-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .sd-clip {
     cursor: pointer;
+  }
+  .sd-photo .photo-mark {
+    --mdc-icon-size: 16px;
+  }
+  /* A picture of the list at its whole size over the window; a tap closes it. */
+  .photo-view {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.92);
+  }
+  .photo-view img {
+    max-width: 100%;
+    max-height: calc(100dvh - 80px);
+    object-fit: contain;
+  }
+  /* The button of a picture: grey with a turning circle while it is taken, then light green or light red. */
+  .snap-button {
+    transition:
+      background-color 300ms,
+      opacity 200ms;
+  }
+  .snap-button.loading {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .snap-button.done {
+    background: rgba(76, 175, 80, 0.6) !important;
+  }
+  .snap-button.failed {
+    background: rgba(229, 57, 53, 0.6) !important;
+  }
+  .snap-spinner {
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: download-spin 0.9s linear infinite;
+  }
+  /* Upright it stands right of the recordings button, both at the left end of the row (laid from the right). */
+  .quick .snap-button.upright {
+    margin-right: auto;
+  }
+  .quick .snap-button.upright ~ .disk-button.upright {
+    margin-right: 0;
   }
   .disk-more {
     padding: 16px;
@@ -1088,6 +1175,13 @@ export const cameraStyles = css`
     .panel[data-kind="camera"] header > button:last-of-type {
       margin-left: 20px;
     }
+    /* A tap leaves the picture alone: everything over it and around it goes until the next tap. */
+    .panel.bare[data-kind="camera"] header,
+    .panel.bare[data-kind="camera"] .camera-body > :not(.stage),
+    .panel.bare[data-kind="camera"] .stage > :not(.picture):not(.live-wrap):not(.clip),
+    .panel.bare[data-kind="camera"] .picture .age {
+      display: none !important;
+    }
     /* What stands at the bottom keeps to the picture's bottom edge, 16 px over it, when the picture leaves a band
        under it (a tablet); on a phone the picture reaches the bottom of the screen. */
     .camera-body {
@@ -1222,6 +1316,34 @@ export const cameraStyles = css`
        the row of quick buttons, which stands in the left column here, is left out. */
     .quick .disk-button.upright {
       display: none;
+    }
+    /* On its side it stands in the right column, over the talk button (or where it would be). */
+    .quick .snap-button.upright {
+      display: none;
+    }
+    .snap-side {
+      position: absolute;
+      right: max(16px, env(safe-area-inset-right), calc(var(--media-right, 0px) + 12px));
+      bottom: calc(var(--media-foot) + 60px);
+      z-index: 4;
+      display: block;
+    }
+    .snap-side.over-talk {
+      bottom: calc(var(--media-foot) + 120px);
+    }
+    .snap-side .snap-button {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      color: #ffffff;
+      background: rgba(0, 0, 0, 0.5);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+    .camera-body:is(.line-open, .cameras-open) .snap-side {
+      visibility: hidden;
     }
     .disk-button.side {
       position: absolute;
