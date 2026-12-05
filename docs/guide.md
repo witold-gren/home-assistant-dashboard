@@ -427,9 +427,16 @@ A camera that keeps recordings on its own card and says so (the attribute `sd_re
 `download` commands, e.g. the Neolink integration) has a card button in its window. It opens the recordings by day,
 newest first, with a small picture of each, asked for only for those in sight because each wakes the camera. The list
 remembered by the integration shows at once, while the card itself is read in the background. The download button
-brings a recording down into the folder of the line of time; the green mark of one already there opens the line of
-time at it. The button by a day brings down every recording of that day not on the disk yet, oldest first, and
-shows a double mark once all of it is there. Nothing on the card is removed.
+brings a recording down into the folder of the line of time; the green ▶ of one already there opens the line of
+time at it. The one coming down now has an orange mark, the ones waiting a grey clock. The button by a day brings
+down every recording of that day not on the disk yet, oldest first, and shows a double mark once all of it is there.
+Nothing on the card is removed.
+
+A tap on a tile shows the recording big: the card's picture (640 × 360), its time, date, length, kind of detection and
+its place in the list. The arrows at its sides, the ← → keys or a swipe go to the newer and the older one, and missing
+pictures are asked for the one shown and a few next. The button below brings it down, then shows it waiting or
+coming down (orange), and once it is on the disk plays it right there. Esc, the cross or a tap beside closes the big
+view and keeps the list.
 
 ### Live view
 

@@ -432,9 +432,16 @@ Kamera, która trzyma nagrania na własnej karcie i to zgłasza (atrybut `sd_rec
 `download`, np. integracja Neolink), ma w oknie przycisk karty. Otwiera on nagrania według dni, najnowsze u góry, z
 małym obrazkiem każdego. Obrazki są pobierane tylko dla widocznych nagrań, bo każdy budzi kamerę. Lista zapamiętana
 przez integrację pokazuje się od razu, a sama karta jest sprawdzana w tle. Przycisk pobierania ściąga nagranie do
-folderu linii czasu, a zielony znacznik nagrania, które już tam jest, otwiera linię czasu w jego miejscu. Przycisk przy
-dniu pobiera wszystkie nagrania z tego dnia, których jeszcze nie ma na dysku, od najstarszego, a gdy są już wszystkie,
-pokazuje podwójny znacznik. Z karty nic nie jest kasowane.
+folderu linii czasu, a zielony przycisk ▶ nagrania, które już tam jest, otwiera linię czasu w jego miejscu. Nagranie
+pobierane w tej chwili ma pomarańczowy znacznik, czekające w kolejce szary zegar. Przycisk przy dniu pobiera wszystkie
+nagrania z tego dnia, których jeszcze nie ma na dysku, od najstarszego, a gdy są już wszystkie, pokazuje podwójny
+znacznik. Z karty nic nie jest kasowane.
+
+Dotknięcie kafelka pokazuje nagranie w dużym oknie: obrazek z karty (640 × 360), godzinę, datę, długość, rodzaj wykrycia
+i numer na liście. Strzałki po bokach, klawisze ← → albo przesunięcie palcem przechodzą do nowszego i starszego nagrania,
+a brakujące obrazki są pobierane dla oglądanego nagrania i kilku następnych. Przycisk na dole pobiera nagranie, potem
+pokazuje, że czeka w kolejce albo właśnie się pobiera (pomarańczowy), a gdy jest już na dysku, odtwarza je w tym samym
+oknie. Esc, krzyżyk albo dotknięcie obok zamyka duże okno, a lista zostaje.
 
 ### Podgląd na żywo
 

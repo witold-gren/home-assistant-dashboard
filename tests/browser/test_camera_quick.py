@@ -267,3 +267,18 @@ def test_the_settings_offer_the_buttons_of_each_camera(phone):
         "window.saved.filter((m) => m.type === 'lovelace/config/save').at(-1).config.strategy.cameras.quick"
     )
     assert saved == {"image.slup_last_screen": {"siren": "switch.garden_alarm", "night": "none"}}
+
+
+def test_on_a_computer_the_picture_is_as_big_as_the_live_view(phone):
+    """A laptop (a mouse, no touch): the picture before play fills the window like the live view, no black bands
+    kept above and below for the header."""
+    from .test_zoom import WIDE
+
+    phone.route("**/api/*_proxy/**", lambda route: route.fulfill(body=WIDE, content_type="image/svg+xml"))
+    open_camera(phone, viewport={"width": 1440, "height": 900})
+    phone.wait_for_function("""() => document.querySelector('home-dashboard-chrome').shadowRoot
+        .querySelector('home-dashboard-sheet').shadowRoot.querySelector('.picture img')?.naturalWidth === 1600""")
+    phone.wait_for_timeout(100)
+    picture = phone.locator(f"{SHEET} .picture img").bounding_box()
+    assert abs(picture["width"] - 1440) < 2
+    assert abs(picture["height"] - 810) < 2

@@ -93,6 +93,9 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     _rooms: { state: true },
     _calendar: { state: true },
     _deleting: { state: true },
+    // A recording of the card at a big size (its file), and the address of the copy on the disk playing in it.
+    _sdView: { state: true },
+    _sdViewPlay: { state: true },
     _sdError: { state: true },
     _sdTurnedDown: { state: true },
     _sdQueued: { state: true },
@@ -205,6 +208,8 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
       this._rooms = { selected: [], repeats: 1 };
       this._calendar = null;
       this._deleting = null;
+      this._sdView = null;
+      this._sdViewPlay = null;
       if (this.sheet?.kind === "sd") this._startSd();
       this._diskObserver?.disconnect();
       this._diskObserver = undefined;
@@ -419,6 +424,7 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
       ["_pending", null],
       ["_sirenAsk", false],
       ["_deleting", null],
+      ["_sdView", null],
       ["_quickMenu", null],
       ["_volumeOpen", false],
       ["_ptzOpen", false],
@@ -746,6 +752,8 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     // A block of several groups without a card of its own: on a tablet a wider window with its groups in two columns,
     // so it fits without scrolling (a phone scrolls it).
     const roomy = this.sheet.kind === "panel" && !whole && !item?.card && !item?.tabs && (item?.groups?.length ?? 0) >= 2;
+    // A question to delete a recording and a picture of the list stand over the window, not in it: the window scrolls
+    // and holds a transform, which would carry them away with a list scrolled down.
     return html`
       <div class="scrim" @click=${this._close}></div>
       <div class="backdrop ${dark ? "dark" : ""} ${whole ? "whole" : ""} ${floating ? "floating" : ""}"></div>
@@ -765,6 +773,7 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
         ></div>
         ${renderers[this.sheet.kind].call(this)}
       </section>
+      ${this._renderRemoveAsk()} ${this._renderPhoto()} ${this._renderSdView()}
     `;
   }
 

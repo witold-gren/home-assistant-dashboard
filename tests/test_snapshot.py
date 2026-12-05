@@ -83,6 +83,22 @@ async def test_a_frame_of_the_live_view_is_kept_by_the_day(
     assert answer["taken"] == "frame"
 
 
+async def test_a_big_frame_sent_in_parts_is_kept_whole(hass: HomeAssistant, media: Path, hass_client) -> None:
+    """A 4K frame arrives in many parts; the whole of it is kept, not only what came first."""
+    hass.states.async_set("camera.garden_pole", "streaming")
+    big = FRAME + bytes(range(256)) * 4000 + b"\xff\xd9"
+
+    async def parts():
+        for start in range(0, len(big), 16 * 1024):
+            yield big[start : start + 16 * 1024]
+
+    client = await hass_client()
+    response = await client.post(f"{URL}?entity_id=camera.garden_pole", data=parts())
+    assert response.status == 200
+    (path,) = kept(media)
+    assert (media / path).read_bytes() == big
+
+
 async def test_two_in_one_second_keep_both(hass: HomeAssistant, media: Path, hass_client) -> None:
     hass.states.async_set("camera.a", "idle")
     client = await hass_client()

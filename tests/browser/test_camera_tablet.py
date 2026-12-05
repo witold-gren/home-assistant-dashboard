@@ -113,15 +113,14 @@ def test_opening_the_cameras_puts_the_line_of_time_away_and_back(touch_tablet):
     assert "cameras-open" not in body.get_attribute("class")
 
 
-def test_a_computer_with_a_mouse_gets_the_whole_screen_with_a_band_for_the_header(browser, base_url):
-    # A wide window of a computer (1920 x 1000): the picture would reach the top and the bottom, so a band is kept.
+def test_a_computer_with_a_mouse_gets_the_picture_as_big_as_the_live_view(browser, base_url):
+    # A wide window of a computer (1920 x 1000): the picture reaches the top and the bottom like the live view that
+    # replaces it, no band kept for the header, which lies over it as on a tablet.
     page = open_harness(browser, base_url, {"width": 1920, "height": 1000})
     open_camera(page)
     assert page.locator(f"{SHEET} [data-open-cameras]").is_visible()
     picture = box(page, ".stage .picture img")
-    header = box(page, "header")
-    assert picture["y"] >= header["y"] + header["height"] - 1
-    assert picture["y"] + picture["height"] <= 1000 - 60
+    assert picture["y"] <= 1 and picture["y"] + picture["height"] >= 999
     age = box(page, ".camera-body .age")
     assert age["x"] >= picture["x"]
     page.close()

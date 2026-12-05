@@ -72,12 +72,15 @@ export const RecordingSheets = (Base) =>
       this._sdTurnedDown = false;
       this._sdQueued = new Set();
       this._sdWanted = new Set();
+      this._sdSynced = false;
+      this._sdSyncing = false;
       const source = this._sdSource(this.sheet.entityId);
       if (!source) return;
       const sheet = this.sheet;
-      // What was remembered comes at once; the card itself is asked once in the background, which wakes the camera.
+      // What was remembered comes at once; the card itself is asked once in the background. A camera on a battery
+      // (`wakes_camera`) would be woken for it, so its card is read only on Sync.
       this._sdLoad(source, false);
-      this._sdLoad(source, true);
+      if (!source.wakes_camera) this._sdLoad(source, true);
       this._sdTimer = setInterval(() => this.sheet === sheet && this._sdLoad(source, false), SD_POLL_MS);
     }
 
@@ -91,7 +94,8 @@ export const RecordingSheets = (Base) =>
     async _sdLoad(source, refresh) {
       const sheet = this.sheet;
       const message = { type: source.list, entity_id: sheet.entityId, refresh };
-      if (!refresh && this._sdWanted?.size) {
+      // Missing pictures wake the camera too: on a battery they wait for Sync, kept wanted till then.
+      if (!refresh && this._sdWanted?.size && (!source.wakes_camera || this._sdSynced)) {
         message.thumbnails = [...this._sdWanted].slice(0, SD_THUMBNAILS_AT_ONCE);
         for (const file of message.thumbnails) this._sdWanted.delete(file);
       }
@@ -120,6 +124,30 @@ export const RecordingSheets = (Base) =>
       } catch (error) {
         if (this.sheet === sheet) this._sdError = error?.message ?? String(error);
       }
+    }
+
+    // Sync: the card of a camera on a battery read once, on a tap, with the pictures of the recordings in sight.
+    async _sdSync() {
+      const source = this._sdSource(this.sheet.entityId);
+      if (!source || this._sdSyncing) return;
+      this._sdSynced = true;
+      this._sdSyncing = true;
+      this.requestUpdate();
+      try {
+        await this._sdLoad(source, true);
+      } finally {
+        this._sdSyncing = false;
+        this.requestUpdate();
+      }
+    }
+
+    _renderSdSync() {
+      if (!this._sdSource(this.sheet.entityId)?.wakes_camera) return nothing;
+      const busy = this._sdSyncing || Boolean(this._sd?.refreshing);
+      return html`<button class="sd-sync" data-sd-sync ?disabled=${busy} aria-label=${this._t("sd_sync_hint")} title=${this._t("sd_sync_hint")}
+        @click=${() => this._sdSync()}>
+        ${busy ? html`<i class="spinner"></i>` : html`<ha-icon icon="mdi:sync"></ha-icon>`}<span>${this._t("sd_sync")}</span>
+      </button>`;
     }
 
     // One recording, or every one of a day not yet on the disk, oldest first: the integration queues them.
@@ -173,16 +201,23 @@ export const RecordingSheets = (Base) =>
     }
 
     // The whole day at once: what is not on the disk yet and not coming, oldest first; a mark once all of it is.
-    _renderSdDayDownload(list) {
+    // While it comes down the day says how many are left; `tracked`: the card names the one copied now (`active`).
+    _renderSdDayDownload(list, tracked) {
       const missing = list
         .filter((clip) => !clip.local && !clip.downloading && !this._sdQueued?.has(clip.file))
         .map((clip) => clip.file)
         .reverse();
-      const busy = list.some((clip) => !clip.local && (clip.downloading || this._sdQueued?.has(clip.file)));
+      const left = list.filter((clip) => !clip.local && (clip.downloading || this._sdQueued?.has(clip.file))).length;
       if (!missing.length) {
-        return busy
-          ? html`<span class="sd-day-action busy" data-sd-day-busy><ha-icon icon="mdi:progress-download"></ha-icon></span>`
-          : html`<span class="sd-day-action done" data-sd-day-done><ha-icon icon="mdi:check-all"></ha-icon></span>`;
+        if (!left) return html`<span class="sd-day-action done" data-sd-day-done><ha-icon icon="mdi:check-all"></ha-icon></span>`;
+        const now = list.some((clip) => clip.active && !clip.local);
+        return html`<span class="sd-day-action busy ${tracked ? "tracked" : ""}" data-sd-day-busy data-sd-day-left=${left}>
+          ${!tracked
+            ? html`<ha-icon icon="mdi:progress-download"></ha-icon>`
+            : now
+              ? html`<i class="spinner"></i>`
+              : html`<ha-icon icon="mdi:clock-outline"></ha-icon>`}<span>${this._t("sd_left", { count: left })}</span>
+        </span>`;
       }
       return html`<button
         class="sd-day-action"
@@ -192,6 +227,156 @@ export const RecordingSheets = (Base) =>
       >
         <ha-icon icon="mdi:download-multiple"></ha-icon><span>${missing.length}</span>
       </button>`;
+    }
+
+    // A recording of the card at a big size -------------------------------------------------------------------
+    // A tap on a tile opens its picture over the window (640 x 360, as the card gives it), with the recordings
+    // before and after it one arrow, key or swipe away, and what can be done with it: bring it down, see it
+    // coming, or play the copy on the disk right there.
+
+    /** The recordings of the card as the list shows them: the newest first. */
+    _sdClips() {
+      return [...(this._sd?.recordings ?? [])].reverse();
+    }
+
+    _openSdView(file) {
+      this._sdViewPlay = null;
+      this._sdView = file;
+      // A picture not there yet is asked for, with the next ones, which the arrows are likely to show.
+      const clips = this._sdClips();
+      const at = clips.findIndex((clip) => clip.file === file);
+      for (const clip of clips.slice(Math.max(0, at - 1), at + 3)) if (!clip.thumbnail) this._sdWanted?.add(clip.file);
+    }
+
+    _stepSdView(step) {
+      const clips = this._sdClips();
+      const at = clips.findIndex((clip) => clip.file === this._sdView);
+      const next = clips[at + step];
+      if (next) this._openSdView(next.file);
+    }
+
+    async _playSdView(clip) {
+      const sheet = this.sheet;
+      const source = recordingSource(this.hass, sheet.back?.entityId, sheet.entityId, this.config);
+      this._sdViewPlay = { file: clip.file, url: null };
+      try {
+        const id = await source?.fileId?.(clip.file);
+        if (!id) throw new Error(this._t("remove_missing"));
+        const url = await source.url({ id });
+        if (this.sheet === sheet && this._sdView === clip.file) this._sdViewPlay = { file: clip.file, url };
+      } catch (error) {
+        if (this.sheet === sheet) {
+          this._sdViewPlay = null;
+          this._sdError = error?.message ?? String(error);
+        }
+      }
+    }
+
+    _sdViewKey = (event) => {
+      if (!this._sdView) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        this._stepSdView(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    };
+
+    _renderSdView() {
+      const file = this._sdView;
+      if (this.sheet?.kind !== "sd" || !file) {
+        if (this._sdViewKeys) {
+          window.removeEventListener("keydown", this._sdViewKey);
+          this._sdViewKeys = false;
+        }
+        return nothing;
+      }
+      if (!this._sdViewKeys) {
+        window.addEventListener("keydown", this._sdViewKey);
+        this._sdViewKeys = true;
+      }
+      const clips = this._sdClips();
+      const at = clips.findIndex((clip) => clip.file === file);
+      const clip = clips[at];
+      if (!clip) return nothing;
+      const { language } = this.hass;
+      const start = new Date(clip.start);
+      const seconds = Math.max(0, Math.round((new Date(clip.end) - start) / 1000));
+      const length = seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`;
+      const coming = !clip.local && (clip.downloading || this._sdQueued?.has(clip.file));
+      const tracked = clips.some((other) => other.active);
+      const playing = this._sdViewPlay?.file === file ? this._sdViewPlay : null;
+      const close = () => {
+        this._sdView = null;
+        this._sdViewPlay = null;
+      };
+      let swipeFrom = null;
+      return html`<div
+        class="sd-view"
+        data-sd-view=${file}
+        role="dialog"
+        aria-label=${start.toLocaleString(language)}
+        @click=${(event) => event.target === event.currentTarget && close()}
+        @pointerdown=${(event) => (swipeFrom = event.pointerType === "mouse" ? null : event.clientX)}
+        @pointerup=${(event) => {
+          if (swipeFrom === null) return;
+          const moved = event.clientX - swipeFrom;
+          swipeFrom = null;
+          if (Math.abs(moved) > 50 && !playing) this._stepSdView(moved < 0 ? 1 : -1);
+        }}
+      >
+        <div class="sd-view-card">
+          <header>
+            <span>
+              <strong>${start.toLocaleTimeString(language)}</strong>
+              <small>
+                ${start.toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" })} ·
+                ${[length, clip.kinds].filter(Boolean).join(" · ")} · ${at + 1} / ${clips.length}
+              </small>
+            </span>
+            <button class="sd-view-close" aria-label=${this._t("close")} data-sd-view-close @click=${close}>
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>
+          </header>
+          <div class="sd-view-stage">
+            ${playing?.url
+              ? html`<video src=${playing.url} controls autoplay playsinline data-sd-view-video></video>`
+              : clip.thumbnail
+                ? html`<img src=${clip.thumbnail} alt="" data-sd-view-picture />`
+                : html`<span class="sd-view-none"><ha-icon icon="mdi:filmstrip"></ha-icon></span>`}
+            ${playing && !playing.url ? html`<i class="spinner" data-sd-view-loading></i>` : nothing}
+            <button
+              class="sd-view-step prev"
+              aria-label=${this._t("sd_view_newer")}
+              data-sd-view-prev
+              ?disabled=${at <= 0}
+              @click=${() => this._stepSdView(-1)}
+            >
+              <ha-icon icon="mdi:chevron-left"></ha-icon>
+            </button>
+            <button
+              class="sd-view-step next"
+              aria-label=${this._t("sd_view_older")}
+              data-sd-view-next
+              ?disabled=${at >= clips.length - 1}
+              @click=${() => this._stepSdView(1)}
+            >
+              <ha-icon icon="mdi:chevron-right"></ha-icon>
+            </button>
+          </div>
+          <div class="sd-view-actions">
+            ${clip.local
+              ? html`<button class="play" data-sd-view-play ?disabled=${Boolean(playing)} @click=${() => this._playSdView(clip)}>
+                  <ha-icon icon="mdi:play"></ha-icon>${this._t("sd_view_play")}
+                </button>`
+              : coming
+                ? tracked && clip.active
+                  ? html`<span class="state active" data-sd-view-active><i class="spinner"></i>${this._t("sd_downloading")}</span>`
+                  : html`<span class="state" data-sd-view-queued><ha-icon icon="mdi:clock-outline"></ha-icon>${this._t(tracked ? "sd_queued" : "sd_downloading")}</span>`
+                : html`<button class="download" data-sd-view-download @click=${() => this._sdDownload([clip.file])}>
+                    <ha-icon icon="mdi:download"></ha-icon>${this._t("sd_download")}
+                  </button>`}
+          </div>
+        </div>
+      </div>`;
     }
 
     _renderSd() {
@@ -205,6 +390,9 @@ export const RecordingSheets = (Base) =>
       const { language } = this.hass;
       const clock = (value) => new Date(value).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
       const seconds = (clip) => Math.max(0, Math.round((new Date(clip.end) - new Date(clip.start)) / 1000));
+      // A card that names the recording copied now (`active`) lets the others show as waiting; an older bridge or
+      // add-on does not, and then every recording coming down keeps the one pulsing mark.
+      const tracked = clips.some((clip) => clip.active);
       const status = this._sdError
         ? this._t("sd_error", { error: this._sdError })
         : answer?.refreshing
@@ -218,7 +406,7 @@ export const RecordingSheets = (Base) =>
               : this._t("sd_loading");
       requestAnimationFrame(() => this.sheet?.kind === "sd" && this._watchSdThumbnails());
       return html`
-        ${this._renderHeader(`${this._t("sd_title")} · ${this.sheet.name ?? ""}`, true, false)}
+        ${this._renderHeader(`${this._t("sd_title")} · ${this.sheet.name ?? ""}`, true, false, this._details, this._renderSdSync())}
         <p class="sd-status ${this._sdError ? "error" : ""}" data-sd-status>${status}</p>
         ${this._sdTurnedDown ? html`<p class="sd-status error" data-sd-turned-down>${this._t("sd_copy_failed")}</p>` : nothing}
         ${answer && !clips.length ? html`<p class="hint">${this._t("sd_empty")}</p>` : nothing}
@@ -229,14 +417,20 @@ export const RecordingSheets = (Base) =>
                 <h3>
                   ${new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                   <small>${list.length}</small>
-                  ${this._renderSdDayDownload(list)}
+                  ${this._renderSdDayDownload(list, tracked)}
                 </h3>
                 <div class="sd-grid">
                   ${list.map((clip) => {
                     const coming = clip.downloading || this._sdQueued?.has(clip.file);
+                    const now = tracked && coming && clip.active;
+                    const queued = tracked && coming && !clip.active;
                     const at = Math.floor(new Date(clip.start).getTime() / 1000);
                     return html`
-                      <div class="sd-clip ${clip.thumbnail ? "" : "waiting"}" data-sd-clip=${clip.file}>
+                      <div
+                        class="sd-clip ${clip.thumbnail ? "" : "waiting"} ${now ? "active" : ""}"
+                        data-sd-clip=${clip.file}
+                        @click=${() => this._openSdView(clip.file)}
+                      >
                         ${clip.thumbnail
                           ? html`<img src=${clip.thumbnail} alt="" loading="lazy" />`
                           : html`<ha-icon class="sd-placeholder" icon="mdi:filmstrip"></ha-icon>`}
@@ -260,19 +454,33 @@ export const RecordingSheets = (Base) =>
                               class="sd-mark local"
                               aria-label=${this._t("sd_local")}
                               data-sd-local=${clip.file}
-                              @click=${() => this._change({ ...this.sheet.back, at })}
+                              @click=${(event) => {
+                                event.stopPropagation();
+                                this._change({ ...this.sheet.back, at });
+                              }}
                             >
-                              <ha-icon icon="mdi:check"></ha-icon>
+                              <ha-icon icon="mdi:play"></ha-icon>
                             </button>`
                           : coming
-                            ? html`<span class="sd-mark busy" aria-label=${this._t("sd_downloading")} data-sd-busy=${clip.file}>
-                                <ha-icon icon="mdi:progress-download"></ha-icon>
-                              </span>`
+                            ? now
+                              ? html`<span class="sd-mark busy active" aria-label=${this._t("sd_downloading")} data-sd-busy=${clip.file} data-sd-active>
+                                  <i class="spinner"></i>
+                                </span>`
+                              : queued
+                                ? html`<span class="sd-mark busy queued" aria-label=${this._t("sd_queued")} data-sd-busy=${clip.file} data-sd-queued>
+                                    <ha-icon icon="mdi:clock-outline"></ha-icon>
+                                  </span>`
+                                : html`<span class="sd-mark busy" aria-label=${this._t("sd_downloading")} data-sd-busy=${clip.file}>
+                                    <ha-icon icon="mdi:progress-download"></ha-icon>
+                                  </span>`
                             : html`<button
                                 class="sd-mark"
                                 aria-label=${this._t("sd_download")}
                                 data-sd-download=${clip.file}
-                                @click=${() => this._sdDownload([clip.file])}
+                                @click=${(event) => {
+                                  event.stopPropagation();
+                                  this._sdDownload([clip.file]);
+                                }}
                               >
                                 <ha-icon icon="mdi:download"></ha-icon>
                               </button>`}
@@ -284,7 +492,6 @@ export const RecordingSheets = (Base) =>
             `,
           )}
         </div>
-        ${this._renderRemoveAsk()}
       `;
     }
 
@@ -563,7 +770,6 @@ export const RecordingSheets = (Base) =>
         ${more || disk?.loading || !disk
           ? html`<p class="sd-status disk-more" data-disk-more>${this._t("sd_loading")}</p>`
           : nothing}
-        ${this._renderRemoveAsk()} ${this._renderPhoto()}
       `;
     }
 

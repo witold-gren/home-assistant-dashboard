@@ -140,6 +140,21 @@ async def take_picture(hass: HomeAssistant, entity_id: str) -> bytes:
     return (await camera.async_get_image(hass, entity_id, timeout=IMAGE_TIMEOUT)).content
 
 
+async def read_body(request: web.Request) -> bytes:
+    """The whole body, up to one byte past MAX_BYTES.
+
+    `StreamReader.read(n)` hands back only what has arrived so far, so one call kept just the first part of a
+    big frame (a 4K picture cut at ~80 kB, the rest of it grey).
+    """
+    body = bytearray()
+    while len(body) <= MAX_BYTES:
+        chunk = await request.content.read(MAX_BYTES + 1 - len(body))
+        if not chunk:
+            break
+        body += chunk
+    return bytes(body)
+
+
 class SnapshotView(HomeAssistantView):
     """Keeps a picture of a camera with its recordings."""
 
@@ -153,7 +168,7 @@ class SnapshotView(HomeAssistantView):
         try:
             if entity_id.split(".", 1)[0] not in ("camera", "image") or hass.states.get(entity_id) is None:
                 raise SnapshotError(f"Unknown camera: {entity_id}", HTTPStatus.NOT_FOUND)
-            body = await request.content.read(MAX_BYTES + 1)
+            body = await read_body(request)
             if len(body) > MAX_BYTES:
                 raise SnapshotError("The picture is too big", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if body and not body.startswith(JPEG_START):

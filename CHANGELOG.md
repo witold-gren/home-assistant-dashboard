@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.9.0 (2026-12-05)
+
+- **A recording of the card big**: a tap on a tile of the card's list shows its picture (640 x 360) over the window,
+  with arrows (and the arrow keys, and a swipe) to the newer and older ones, and a button to bring it down, see it
+  waiting or coming down (orange), and play it right there once it is on the disk. The green ▶ of a tile still opens
+  it on the line of time.
+- **A recording of the card on the disk has a green play button** instead of a tick; it opens it in the camera view.
+- **The recording copied now is orange** in the list of the card; the waiting ones grey, the copied ones green.
+- **A camera on a computer**: the picture before play fills the window like the live view that replaces it; the black
+  bands kept above and below it on a laptop are gone, so pressing play no longer makes the picture jump.
+- **A question or a picture over a list scrolled down**: the question to delete a recording and a picture opened from
+  the list stood in the list, so with the list scrolled they slid away out of sight; now they stand over the window, in
+  the middle of the screen.
+- **The ring that turns a camera on a phone on its side** stands left of the column of buttons, no longer over the
+  picture button.
+- **A picture of a camera kept whole**: a frame of the live view (a 4K picture is several hundred kB) was cut at what
+  had arrived first, about 80 kB, so most of the kept picture was grey. The integration now reads the whole picture.
+  **Needs a restart of Home Assistant.**
+- **Which recording of the SD card comes down now**: with a whole day asked for, every recording pulsed the same. Now
+  the one copied at this moment has a turning ring and a light frame, the others waiting their turn a still clock, and
+  the day says how many are left ("3 left"). It needs a camera that names the recording copied now (field `active`:
+  eufy bridge and Neolink add-on from their next versions); with an older one all of them keep the one pulsing mark.
+- **The SD card of a camera on a battery is read only on Sync**: opening the window read the card each time, which
+  woke a camera on a battery (its battery, its 4G). A camera whose card wakes it (`wakes_camera`: eufy on a battery,
+  every Neolink camera) now shows the list kept by the bridge, with the time it is from, and a **Sync** button right of
+  the title reads the card; the missing pictures of the recordings wait for it too. A camera on power reads its card
+  at once, as before, with no button.
+
 ## 1.8.0 (2026-12-01)
 
 - **Copies of people's layouts**: every day at 03:15 the integration copies each person's own layout (My layout) and

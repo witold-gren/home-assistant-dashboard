@@ -28,6 +28,7 @@ CARD = """(arg) => {
         return { ...base, callWS: async (message) => {
             if (message.type === "neolink/sd_recordings") {
                 asked.push(message);
+                if (message.refresh && window.holdRefresh) return new Promise(() => {});
                 return { updated: "2026-11-11T10:00:00", refreshing: !message.refresh && false, error: null, recordings: window.cardClips };
             }
             if (message.type === "neolink/sd_download") {
@@ -155,6 +156,8 @@ def test_the_copy_on_the_disk_is_deleted_and_the_card_kept(phone):
     open_sd(phone)
     local = f"{SHEET} [data-sd-clip='{YESTERDAY}/080000-080130.mp4']"
     phone.locator(f"{local} [data-remove]").click()
+    # The bin asks, and does not play the recording its tile would.
+    assert phone.locator(f"{SHEET} .panel[data-kind='camera']").count() == 0
     phone.locator(f"{SHEET} [data-remove-yes]").click()
     phone.wait_for_function("window.asked.some((m) => m.type === 'media_source/local_source/remove')")
     removed = [
@@ -187,3 +190,206 @@ def test_a_copy_waiting_behind_another_one_is_not_given_up(phone):
     phone.evaluate(f"window.cardClips.find((clip) => clip.file.startsWith('{OLDER}')).downloading = true")
     phone.clock.run_for(25_000)
     assert phone.locator(f"{SHEET} [data-sd-busy='{file}']").count() == 1
+
+
+def a_day_coming_down(page, active: bool | None) -> str:
+    """Three recordings of yesterday coming down, the middle one copied now (`active`); None: an older bridge."""
+    day = YESTERDAY
+    page.evaluate(
+        """([day, active]) => {
+            const clip = (from, to, extra) => ({ file: `${day}/${from.replaceAll(":", "")}-${to.replaceAll(":", "")}.mp4`,
+                start: `${day}T${from}`, end: `${day}T${to}`, kinds: "pir", size: 1000, local: false,
+                downloading: true, thumbnail: null, ...extra });
+            const mark = (value) => (active === null ? {} : { active: value });
+            window.cardClips = [clip("14:00:00", "14:00:20", mark(false)), clip("15:00:00", "15:00:20", mark(active)),
+                clip("16:00:00", "16:00:20", mark(false))];
+        }""",
+        [day, active],
+    )
+    return f"{day}/150000-150020.mp4"
+
+
+def test_the_recording_copied_now_turns_and_the_others_wait_still(phone):
+    open_card(phone)
+    now = a_day_coming_down(phone, True)
+    phone.locator(f"{SHEET} [data-sd-open]").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-active]")
+    assert phone.locator(f"{SHEET} [data-sd-active]").get_attribute("data-sd-busy") == now
+    assert phone.locator(f"{SHEET} [data-sd-clip='{now}']").evaluate(
+        "(el) => el.classList.contains('active')"
+    )
+    assert phone.locator(f"{SHEET} [data-sd-queued]").count() == 2
+    assert phone.locator(f"{SHEET} [data-sd-queued]").first.get_attribute("aria-label") == "Czeka w kolejce"
+    # Orange for the one coming down now, grey for the waiting ones (green once on the disk).
+    colour = "(el) => getComputedStyle(el).backgroundColor"
+    assert phone.locator(f"{SHEET} [data-sd-active]").evaluate(colour) == "rgb(255, 159, 10)"
+    assert phone.locator(f"{SHEET} [data-sd-queued]").first.evaluate(colour) == "rgba(0, 0, 0, 0.4)"
+    # Nothing pulses: the waiting ones stand still, the day says how many are left.
+    pulsing = phone.locator(f"{SHEET} .sd-mark ha-icon, {SHEET} .sd-day-action ha-icon").evaluate_all(
+        "(icons) => icons.filter((icon) => getComputedStyle(icon).animationName === 'sd-pulse').length"
+    )
+    assert pulsing == 0
+    day = phone.locator(f"{SHEET} [data-sd-day='{YESTERDAY}'] [data-sd-day-busy]")
+    assert day.get_attribute("data-sd-day-left") == "3"
+    assert "zostało 3" in day.inner_text()
+
+
+def test_an_older_bridge_without_the_active_one_keeps_one_mark_for_all(phone):
+    open_card(phone)
+    a_day_coming_down(phone, None)
+    phone.locator(f"{SHEET} [data-sd-open]").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-busy]")
+    assert phone.locator(f"{SHEET} [data-sd-busy]").count() == 3
+    assert phone.locator(f"{SHEET} [data-sd-queued]").count() == 0
+    assert phone.locator(f"{SHEET} [data-sd-active]").count() == 0
+
+
+VIEW = f"{SHEET} [data-sd-view]"
+
+
+def open_view(page, file: str) -> None:
+    page.locator(f"{SHEET} [data-sd-clip='{file}'] .sd-text").click()
+    page.wait_for_selector(f"{SHEET} [data-sd-view='{file}']")
+
+
+def test_a_tile_shows_the_recording_big_and_one_on_the_disk_plays_there(phone):
+    open_sd(phone)
+    file = f"{YESTERDAY}/080000-080130.mp4"
+    mark = phone.locator(f"{SHEET} [data-sd-local='{file}']")
+    assert mark.locator("ha-icon").get_attribute("icon") == "mdi:play"
+    assert mark.get_attribute("aria-label") == "Na dysku: odtwórz w widoku kamery"
+    open_view(phone, file)
+    picture = phone.locator(f"{VIEW} [data-sd-view-picture]")
+    assert picture.get_attribute("src") == "/api/neolink/sd_thumbnail/b?authSig=x"
+    # Big: most of the width of the phone, not a tile.
+    assert picture.bounding_box()["width"] > 300
+    assert "2 / 3" in phone.locator(VIEW).inner_text()
+    phone.locator(f"{VIEW} [data-sd-view-play]").click()
+    phone.wait_for_selector(f"{VIEW} [data-sd-view-video]")
+    resolved = phone.evaluate(
+        "window.asked.filter((m) => m.type === 'media_source/resolve_media').map((m) => m.media_content_id.split('/').pop())"
+    )
+    assert resolved[-1] == "080000-080130.mp4"
+    # Played there, not in the camera view.
+    assert phone.locator(f"{SHEET} .panel[data-kind='sd']").count() == 1
+
+
+def test_the_arrows_keys_and_a_swipe_go_through_the_recordings(phone):
+    open_sd(phone)
+    newest, local, oldest = (
+        f"{YESTERDAY}/122559-122609.mp4",
+        f"{YESTERDAY}/080000-080130.mp4",
+        f"{OLDER}/100000-100030.mp4",
+    )
+    open_view(phone, newest)
+    # The newest has no picture yet: none is shown and it is asked for, with the next ones.
+    assert phone.locator(f"{VIEW} [data-sd-view-picture]").count() == 0
+    wanted = phone.evaluate(
+        "[...document.querySelector('home-dashboard-chrome').shadowRoot.querySelector('home-dashboard-sheet')._sdWanted]"
+    )
+    assert newest in wanted
+    assert phone.locator(f"{VIEW} [data-sd-view-prev]").is_disabled()
+    phone.locator(f"{VIEW} [data-sd-view-next]").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-view='{local}']")
+    phone.keyboard.press("ArrowRight")
+    phone.wait_for_selector(f"{SHEET} [data-sd-view='{oldest}']")
+    assert phone.locator(f"{VIEW} [data-sd-view-next]").is_disabled()
+    phone.keyboard.press("ArrowLeft")
+    phone.wait_for_selector(f"{SHEET} [data-sd-view='{local}']")
+
+
+def test_a_recording_is_brought_down_from_the_big_view(phone):
+    open_sd(phone)
+    file = f"{YESTERDAY}/122559-122609.mp4"
+    open_view(phone, file)
+    phone.locator(f"{VIEW} [data-sd-view-download]").click()
+    phone.wait_for_selector(f"{VIEW} [data-sd-view-queued]")
+    assert asked(phone, "neolink/sd_download") == [
+        {"type": "neolink/sd_download", "entity_id": "camera.slup", "files": [file]}
+    ]
+    # Coming down now (the card names it): orange.
+    phone.evaluate(
+        f"Object.assign(window.cardClips.find((clip) => clip.file === '{file}'), {{ downloading: true, active: true }})"
+    )
+    phone.wait_for_selector(f"{VIEW} [data-sd-view-active]", timeout=8000)
+    colour = phone.locator(f"{VIEW} [data-sd-view-active]").evaluate(
+        "(el) => getComputedStyle(el).backgroundColor"
+    )
+    assert colour == "rgb(255, 159, 10)"
+    # On the disk: it can be played.
+    phone.evaluate(
+        f"Object.assign(window.cardClips.find((clip) => clip.file === '{file}'), {{ downloading: false, active: false, local: true }})"
+    )
+    phone.wait_for_selector(f"{VIEW} [data-sd-view-play]", timeout=8000)
+
+
+def test_esc_and_a_tap_beside_close_the_big_view_not_the_window(phone):
+    open_sd(phone)
+    file = f"{OLDER}/100000-100030.mp4"
+    open_view(phone, file)
+    phone.keyboard.press("Escape")
+    phone.wait_for_selector(VIEW, state="detached")
+    assert phone.locator(f"{SHEET} .panel[data-kind='sd']").count() == 1
+    open_view(phone, file)
+    phone.mouse.click(5, 5)
+    phone.wait_for_selector(VIEW, state="detached")
+    assert phone.locator(f"{SHEET} .panel[data-kind='sd']").count() == 1
+
+
+def test_the_marks_of_a_tile_keep_their_own_taps(phone):
+    open_sd(phone)
+    file = f"{YESTERDAY}/122559-122609.mp4"
+    phone.locator(f"{SHEET} [data-sd-download='{file}']").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-busy='{file}']")
+    assert phone.locator(VIEW).count() == 0
+
+
+def open_battery_sd(page) -> None:
+    """A camera on a battery: its card would wake it (`wakes_camera`)."""
+    open_card(page)
+    page.evaluate(
+        """() => { window.dashboard.snapshot.states["camera.slup"].attributes.sd_recordings.wakes_camera = true; }"""
+    )
+    page.locator(f"{SHEET} [data-sd-open]").click()
+    page.wait_for_selector(f"{SHEET} [data-sd-clip]")
+
+
+def test_a_camera_on_a_battery_is_not_woken_until_sync(phone):
+    phone.clock.install()
+    open_battery_sd(phone)
+    phone.clock.run_for(10_000)
+    lists = asked(phone, "neolink/sd_recordings")
+    # Only what the bridge remembers, asked again every few seconds; no card read, no pictures (they wake it too).
+    assert len(lists) > 1
+    assert not any(message["refresh"] for message in lists)
+    assert not any(message.get("thumbnails") for message in lists)
+    sync = phone.locator(f"{SHEET} header [data-sd-sync]")
+    assert sync.inner_text().strip() == "Synchronizuj"
+    sync.click()
+    phone.wait_for_function("window.asked.some((m) => m.type === 'neolink/sd_recordings' && m.refresh)")
+    phone.clock.run_for(4_000)
+    phone.wait_for_function(
+        "window.asked.some((m) => m.type === 'neolink/sd_recordings' && (m.thumbnails ?? []).length)"
+    )
+    assert len([m for m in asked(phone, "neolink/sd_recordings") if m["refresh"]]) == 1
+
+
+def test_sync_waits_while_the_card_is_read(phone):
+    open_battery_sd(phone)
+    phone.evaluate("() => { window.holdRefresh = true; }")
+    sync = phone.locator(f"{SHEET} header [data-sd-sync]")
+    sync.click()
+    phone.wait_for_selector(f"{SHEET} header [data-sd-sync][disabled] .spinner")
+
+
+def test_a_camera_on_power_is_read_at_once_and_has_no_sync(phone):
+    open_sd(phone)
+    phone.wait_for_function("window.asked.some((m) => m.type === 'neolink/sd_recordings' && m.refresh)")
+    assert phone.locator(f"{SHEET} [data-sd-sync]").count() == 0
+
+
+def test_sync_ends_where_the_list_of_days_does(phone):
+    open_battery_sd(phone)
+    sync = phone.locator(f"{SHEET} header [data-sd-sync]").bounding_box()
+    day = phone.locator(f"{SHEET} .sd-day-action").first.bounding_box()
+    assert abs((sync["x"] + sync["width"]) - (day["x"] + day["width"])) <= 1

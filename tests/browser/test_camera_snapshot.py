@@ -272,3 +272,14 @@ def test_a_live_view_stops_after_the_time_set(phone):
     assert phone.evaluate("window.stoppedAt ?? null") is None
     phone.clock.run_for(101_000)
     assert phone.evaluate("window.stoppedAt - window.startedAt") >= 300_000
+
+
+def test_a_picture_opened_in_a_list_scrolled_down_fills_the_screen(phone):
+    from .test_disk_recordings import _on_screen, _scroll_disk_to_end
+
+    open_disk_with_photos(phone)
+    _scroll_disk_to_end(phone)
+    phone.locator(f"{SHEET} [data-disk-photo]").dispatch_event("click")
+    phone.wait_for_selector(f"{SHEET} [data-photo-view] img")
+    _on_screen(phone, f"{SHEET} [data-photo-view]")
+    assert phone.locator(f"{SHEET} [data-photo-view]").bounding_box()["y"] == 0

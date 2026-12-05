@@ -643,6 +643,46 @@ export const cameraStyles = css`
   .sd-day-action.busy ha-icon {
     animation: sd-pulse 1.2s ease-in-out infinite;
   }
+  /* The card names the one copied now: the others wait still, nothing pulses. */
+  .sd-day-action.busy.tracked ha-icon {
+    animation: none;
+    opacity: 0.6;
+  }
+  /* Sync of a camera on a battery: right of the title, a word beside its icon. */
+  header .sd-sync {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    width: auto;
+    height: 36px;
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 14px;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
+    --mdc-icon-size: 18px;
+  }
+  /* No gear beside it: its place is not kept, so the button ends where the list of days does. */
+  header .sd-sync + .header-end {
+    display: none;
+  }
+  header .sd-sync {
+    margin-right: 8px;
+  }
+  header .sd-sync[disabled] {
+    opacity: 0.7;
+  }
+  .sd-sync .spinner,
+  .sd-day-action .spinner,
+  .sd-mark .spinner {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: download-spin 0.9s linear infinite;
+  }
   .sd-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -702,8 +742,168 @@ export const cameraStyles = css`
   .sd-mark.local {
     background: #30d158;
   }
+  /* A tap on a tile shows the recording big; its marks keep their own taps (bring down, play on the line). */
+  .sd-clip {
+    cursor: pointer;
+  }
+  /* A recording of the card at a big size over the window: its picture, the ones before and after one arrow away,
+     and bring it down or play it. */
+  .sd-view {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    background: rgba(0, 0, 0, 0.88);
+    touch-action: pan-y;
+  }
+  .sd-view-card {
+    display: grid;
+    gap: 10px;
+    width: min(100%, 1100px, calc((100dvh - 150px) * 16 / 9));
+    color: #ffffff;
+  }
+  .sd-view-card header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sd-view-card header span {
+    display: grid;
+    min-width: 0;
+  }
+  .sd-view-card header strong {
+    font-size: 18px;
+  }
+  .sd-view-card header small {
+    font-size: 13px;
+    opacity: 0.75;
+  }
+  .sd-view-close,
+  .sd-view-step,
+  .sd-view-actions button {
+    display: grid;
+    place-items: center;
+    border: 0;
+    color: #ffffff;
+    cursor: pointer;
+  }
+  .sd-view-close {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .sd-view-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    background: #1c1c1e;
+  }
+  .sd-view-stage img,
+  .sd-view-stage video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .sd-view-none {
+    opacity: 0.35;
+    --mdc-icon-size: 48px;
+  }
+  .sd-view-stage > .spinner {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: download-spin 0.9s linear infinite;
+  }
+  .sd-view-step {
+    position: absolute;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+    transform: translateY(-50%);
+    --mdc-icon-size: 30px;
+  }
+  .sd-view-step.prev {
+    left: 10px;
+  }
+  .sd-view-step.next {
+    right: 10px;
+  }
+  .sd-view-step:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+  .sd-view-actions {
+    display: flex;
+    justify-content: center;
+  }
+  .sd-view-actions button,
+  .sd-view-actions .state {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 12px 22px;
+    border-radius: 14px;
+    font: inherit;
+    font-weight: 600;
+  }
+  .sd-view-actions button.download {
+    background: var(--accent, #2b6cb0);
+  }
+  .sd-view-actions button.play {
+    background: #30d158;
+  }
+  .sd-view-actions button:disabled {
+    opacity: 0.5;
+  }
+  .sd-view-actions .state {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .sd-view-actions .state.active {
+    background: #ff9f0a;
+  }
+  .sd-view-actions .state .spinner {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: download-spin 0.9s linear infinite;
+  }
+  /* The one coming down now: orange, so it stands out from the grey ones waiting and the green ones done. */
+  .sd-mark.busy.active {
+    background: #ff9f0a;
+  }
   .sd-mark.busy ha-icon {
     animation: sd-pulse 1.2s ease-in-out infinite;
+  }
+  .sd-mark.queued {
+    background: rgba(0, 0, 0, 0.4);
+  }
+  .sd-mark.queued ha-icon {
+    animation: none;
+    opacity: 0.6;
+  }
+  /* Over the picture, which would hide a shadow of the tile itself. */
+  .sd-clip.active::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+    pointer-events: none;
   }
   @keyframes sd-pulse {
     50% {
@@ -1363,9 +1563,11 @@ export const cameraStyles = css`
     .camera-body:is(.line-open, .cameras-open) .disk-button.side {
       visibility: hidden;
     }
+    /* The ring stands left of the right column (48 px buttons, 12 px apart), so it never covers the picture
+       button standing in it over the talk button. */
     .camera-body .ptz-overlay {
       top: auto;
-      right: max(16px, env(safe-area-inset-right), calc(var(--media-right, 0px) + 12px));
+      right: calc(max(16px, env(safe-area-inset-right), calc(var(--media-right, 0px) + 12px)) + 60px);
       bottom: calc(var(--media-foot) + 120px);
       transform: none;
     }
@@ -1490,13 +1692,6 @@ export const cameraStyles = css`
       max-height: 100dvh;
     }
   }
-  /* A computer with a mouse: its window is wider than a tablet, so the picture would reach the top and the bottom
-     and the header would lie on it. It keeps a band for the header above and one as tall below. */
-  @media (orientation: landscape) and (min-width: 900px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-    .camera-body .picture img,
-    .camera-body .live-wrap .poster,
-    .camera-body .no-picture {
-      max-height: calc(100dvh - 144px);
-    }
-  }
+  /* A computer with a mouse gets no bands of its own above and below: the picture is as big as the live view that
+     replaces it (the header lies over both, as on a tablet), so pressing play does not make it jump. */
 `;

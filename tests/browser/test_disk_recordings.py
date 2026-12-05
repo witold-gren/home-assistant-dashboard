@@ -290,3 +290,38 @@ def test_saving_a_clip_on_a_phone_and_on_a_computer(phone):
         }"""
     )
     assert results == ["shared", "cancelled", "NotAllowedError", "downloaded"]
+
+
+def _scroll_disk_to_end(page) -> None:
+    page.evaluate("""() => {
+        const sheet = document.querySelector('home-dashboard-chrome').shadowRoot.querySelector('home-dashboard-sheet');
+        const panel = sheet.shadowRoot.querySelector('.panel');
+        const spacer = document.createElement('div');
+        spacer.style.cssText = 'flex: none; height: 3000px';
+        panel.append(spacer);
+        panel.scrollTop = panel.scrollHeight;
+    }""")
+    page.wait_for_timeout(100)
+    assert (
+        page.evaluate("""() => document.querySelector('home-dashboard-chrome').shadowRoot
+        .querySelector('home-dashboard-sheet').shadowRoot.querySelector('.panel').scrollTop""")
+        > 2000
+    )
+
+
+def _on_screen(page, selector: str) -> None:
+    card = page.locator(selector).bounding_box()
+    viewport = page.viewport_size
+    assert card["y"] >= 0 and card["y"] + card["height"] <= viewport["height"] + 1
+
+
+def test_a_list_scrolled_down_still_shows_the_question_to_delete_in_the_middle(phone):
+    """The question stands over the window, not in the list: scrolled far down, it is still on the screen."""
+    open_disk(phone)
+    clip = phone.locator(f"{SHEET} [data-disk-clip]").last
+    _scroll_disk_to_end(phone)
+    # Tapped where it is, without scrolling the list back to it.
+    clip.locator("[data-remove]").dispatch_event("click")
+    _on_screen(phone, f"{SHEET} [data-remove-ask] .siren-card")
+    phone.locator(f"{SHEET} [data-remove-no]").click()
+    assert phone.locator(f"{SHEET} [data-remove-ask]").count() == 0

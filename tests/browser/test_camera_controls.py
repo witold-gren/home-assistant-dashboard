@@ -486,3 +486,22 @@ def test_on_its_side_the_right_column_mirrors_the_left_and_the_ring_stays_on_the
         phone.locator(f"{SHEET} [data-quick-bar]").evaluate("(e) => getComputedStyle(e).visibility")
         == "hidden"
     )
+
+
+def test_on_its_side_the_arrows_stand_left_of_the_right_column(phone):
+    """A phone on its side: the ring stands left of the column of buttons, so it covers neither the picture button
+    nor the talk button, and stays wholly on the picture."""
+    phone.set_viewport_size({"width": 874, "height": 402})
+    open_slup(phone)
+    go_live(phone, wide_picture=True)
+    phone.locator(f"{SHEET} [data-ptz-toggle]").click()
+    phone.wait_for_timeout(100)
+    pad = phone.locator(f"{SHEET} [data-ptz-overlay]").bounding_box()
+    column = [phone.locator(f"{SHEET} [data-snap='side']"), phone.locator(f"{SHEET} [data-open-line]")]
+    if phone.locator(f"{SHEET} .stage .voice").count():
+        column.append(phone.locator(f"{SHEET} .stage .voice"))
+    for button in column:
+        assert button.is_visible()
+        assert pad["x"] + pad["width"] <= button.bounding_box()["x"]
+    picture = phone.locator(f"{SHEET} .live-wrap").bounding_box()
+    assert pad["x"] >= picture["x"]
