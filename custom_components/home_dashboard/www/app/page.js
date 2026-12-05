@@ -2995,6 +2995,11 @@ export class HomeDashboardPage extends LitElement {
       .camera-column.stacked .camera {
         flex: 0 0 calc(50% - 1px);
       }
+      /* One left over at the end (a camera that does not work, put last): the whole height of the strip, not a half
+         with a hole under it. */
+      .camera-column.stacked .camera:only-child {
+        flex: 1 1 auto;
+      }
       .camera {
         position: relative;
         flex: 1;

@@ -48,7 +48,8 @@ export const RecordingSheets = (Base) =>
     // Recordings on the camera's own card ------------------------------------------------------------------------
     // A camera that keeps recordings on its card says how to reach them (`sd_recordings`: its list and its download
     // commands). The window lists them by day; one on the disk of Home Assistant shows on the line of time, the rest
-    // can be brought down. Nothing on the card is ever removed.
+    // can be brought down. A camera whose card can lose a recording names that command too (`delete`): the bin then asks
+    // where from, the disk of Home Assistant, the card or both.
 
     _sdSource(cameraId) {
       const source = cameraId && this.hass.states[cameraId]?.attributes?.sd_recordings;
@@ -124,6 +125,18 @@ export const RecordingSheets = (Base) =>
       } catch (error) {
         if (this.sheet === sheet) this._sdError = error?.message ?? String(error);
       }
+    }
+
+    // A recording removed from the camera's card (an administrator's, asked first). The copy on the disk stays; the
+    // tile goes when the card no longer has it.
+    async _sdDeleteFromCard(clip) {
+      const source = this._sdSource(this.sheet.entityId);
+      if (!source?.delete) return;
+      const answer = await this.hass.callWS({ type: source.delete, entity_id: this.sheet.entityId, files: [clip.file] });
+      if (!(answer?.deleted ?? []).includes(clip.file)) throw new Error(this._t("remove_card_failed"));
+      if (this._sd?.recordings) this._sd = { ...this._sd, recordings: this._sd.recordings.filter((one) => one.file !== clip.file) };
+      if (this._sdView === clip.file) this._sdView = null;
+      this.requestUpdate();
     }
 
     // Sync: the card of a camera on a battery read once, on a tap, with the pictures of the recordings in sight.
@@ -438,17 +451,7 @@ export const RecordingSheets = (Base) =>
                           <strong>${clock(clip.start)}</strong>
                           <small>${[`${seconds(clip)} s`, clip.kinds].filter(Boolean).join(" · ")}</small>
                         </span>
-                        ${clip.local
-                          ? this._renderRemove(`sd:${clip.file}`, new Date(clip.start).toLocaleTimeString(language), async () => {
-                              const back = this.sheet.back;
-                              const source = recordingSource(this.hass, back?.entityId, this.sheet.entityId, this.config);
-                              const id = await source?.fileId?.(clip.file);
-                              if (!id) throw new Error(this._t("remove_missing"));
-                              await this._removeFile(id);
-                              clip.local = false;
-                              this.requestUpdate();
-                            })
-                          : nothing}
+                        ${this._renderSdRemove(clip)}
                         ${clip.local
                           ? html`<button
                               class="sd-mark local"
@@ -598,7 +601,7 @@ export const RecordingSheets = (Base) =>
       return Boolean(this.hass.user?.is_admin);
     }
 
-    _renderRemove(key, label, remove) {
+    _renderRemove(key, label, remove, { ask, choices } = {}) {
       if (!this._canRemove()) return nothing;
       return html`<button
         class="remove-button"
@@ -606,40 +609,83 @@ export const RecordingSheets = (Base) =>
         data-remove=${key}
         @click=${(event) => {
           event.stopPropagation();
-          this._deleting = { key, label, remove };
+          this._deleting = { key, label, remove, ask, choices };
         }}
       >
         <ha-icon icon="mdi:trash-can-outline"></ha-icon>
       </button>`;
     }
 
-    // Asked the way the siren asks: a card over the window, cancel or delete.
+    // The bin of a recording of the card: its copy on the disk of Home Assistant, the recording on the card, or both.
+    // Without the card's `delete` only the copy on the disk can go, as before.
+    _renderSdRemove(clip) {
+      const source = this._sdSource(this.sheet.entityId);
+      const onCard = Boolean(source?.delete);
+      if (!clip.local && !onCard) return nothing;
+      const fromDisk = async () => {
+        const back = this.sheet.back;
+        const disk = recordingSource(this.hass, back?.entityId, this.sheet.entityId, this.config);
+        const id = await disk?.fileId?.(clip.file);
+        if (!id) throw new Error(this._t("remove_missing"));
+        await this._removeFile(id);
+        clip.local = false;
+        this.requestUpdate();
+      };
+      const fromCard = () => this._sdDeleteFromCard(clip);
+      const label = new Date(clip.start).toLocaleTimeString(this.hass.language);
+      if (!onCard) return this._renderRemove(`sd:${clip.file}`, label, fromDisk);
+      if (!clip.local)
+        return this._renderRemove(`sd:${clip.file}`, label, fromCard, {
+          ask: "remove_card_ask",
+          choices: [{ key: "card", text: "remove_from_card", remove: fromCard }],
+        });
+      return this._renderRemove(`sd:${clip.file}`, label, fromDisk, {
+        ask: "remove_where_ask",
+        choices: [
+          { key: "disk", text: "remove_from_disk", remove: fromDisk },
+          { key: "card", text: "remove_from_card", remove: fromCard },
+          // The card first: a recording the card would not let go keeps its copy on the disk.
+          { key: "both", text: "remove_from_both", remove: async () => (await fromCard(), await fromDisk()) },
+        ],
+      });
+    }
+
+    // Asked the way the siren asks: a card over the window, cancel or delete. With choices (where from), one button
+    // each, under one another.
     _renderRemoveAsk() {
       const asking = this._deleting;
       if (!asking) return nothing;
       const close = () => (this._deleting = null);
+      const run = (remove) => async () => {
+        close();
+        try {
+          await remove();
+        } catch (error) {
+          this._sdError = error?.message ?? String(error);
+          this.requestUpdate();
+        }
+      };
+      const choices = asking.choices ?? [{ key: null, text: "remove", remove: asking.remove }];
+      const many = choices.length > 1;
       return html`
         <div class="siren-ask" data-remove-ask role="alertdialog" aria-label=${this._t("remove_title")}>
           <div class="siren-card">
             <ha-icon icon="mdi:trash-can-outline"></ha-icon>
             <strong>${this._t("remove_title")}</strong>
-            <p>${this._t("remove_ask", { time: asking.label })}</p>
-            <div class="siren-actions">
-              <button data-remove-no @click=${close}>${this._t("cancel")}</button>
-              <button
-                class="danger"
-                data-remove-yes
-                @click=${async () => {
-                  close();
-                  try {
-                    await asking.remove();
-                  } catch (error) {
-                    this._sdError = error?.message ?? String(error);
-                  }
-                }}
-              >
-                ${this._t("remove")}
-              </button>
+            <p>${this._t(asking.ask ?? "remove_ask", { time: asking.label })}</p>
+            <div class="siren-actions ${many ? "many" : ""}">
+              ${many ? nothing : html`<button data-remove-no @click=${close}>${this._t("cancel")}</button>`}
+              ${choices.map(
+                (choice) => html`<button
+                  class="danger"
+                  ?data-remove-yes=${!many}
+                  data-remove-choice=${choice.key ?? "disk"}
+                  @click=${run(choice.remove)}
+                >
+                  ${this._t(choice.text)}
+                </button>`,
+              )}
+              ${many ? html`<button data-remove-no @click=${close}>${this._t("cancel")}</button>` : nothing}
             </div>
           </div>
         </div>

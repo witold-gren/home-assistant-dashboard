@@ -35,6 +35,12 @@ CARD = """(arg) => {
                 asked.push(message);
                 return { started: true };
             }
+            if (message.type === "neolink/sd_delete") {
+                asked.push(message);
+                if (window.cardRefuses) return { deleted: [], failed: message.files };
+                window.cardClips = window.cardClips.filter((clip) => !message.files.includes(clip.file));
+                return { deleted: message.files, failed: [] };
+            }
             return callWS(message);
         } };
     };
@@ -393,3 +399,80 @@ def test_sync_ends_where_the_list_of_days_does(phone):
     sync = phone.locator(f"{SHEET} header [data-sd-sync]").bounding_box()
     day = phone.locator(f"{SHEET} .sd-day-action").first.bounding_box()
     assert abs((sync["x"] + sync["width"]) - (day["x"] + day["width"])) <= 1
+
+
+def open_deleting_sd(page) -> None:
+    """A camera whose card can lose a recording (`delete`)."""
+    open_card(page)
+    page.evaluate(
+        """() => { window.dashboard.snapshot.states["camera.slup"].attributes.sd_recordings.delete = "neolink/sd_delete"; }"""
+    )
+    page.locator(f"{SHEET} [data-sd-open]").click()
+    page.wait_for_selector(f"{SHEET} [data-sd-clip]")
+
+
+LOCAL = f"{YESTERDAY}/080000-080130.mp4"
+ON_CARD = f"{YESTERDAY}/122559-122609.mp4"
+
+
+def test_without_delete_a_recording_only_on_the_card_has_no_bin(phone):
+    open_sd(phone)
+    assert phone.locator(f"{SHEET} [data-sd-clip='{ON_CARD}'] [data-remove]").count() == 0
+
+
+def test_a_copied_recording_asks_where_from(phone):
+    open_deleting_sd(phone)
+    phone.locator(f"{SHEET} [data-sd-clip='{LOCAL}'] [data-remove]").click()
+    choices = phone.locator(f"{SHEET} [data-remove-choice]")
+    assert [choices.nth(i).get_attribute("data-remove-choice") for i in range(choices.count())] == [
+        "disk",
+        "card",
+        "both",
+    ]
+    # Cancel asks nothing of anybody.
+    phone.locator(f"{SHEET} [data-remove-no]").click()
+    assert phone.locator(f"{SHEET} [data-remove-ask]").count() == 0
+    assert asked(phone, "neolink/sd_delete") == []
+
+
+def test_from_the_camera_keeps_the_copy_in_home_assistant(phone):
+    open_deleting_sd(phone)
+    phone.locator(f"{SHEET} [data-sd-clip='{LOCAL}'] [data-remove]").click()
+    phone.locator(f"{SHEET} [data-remove-choice='card']").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-clip='{LOCAL}']", state="detached")
+    assert [m["files"] for m in asked(phone, "neolink/sd_delete")] == [[LOCAL]]
+    assert asked(phone, "media_source/local_source/remove") == []
+
+
+def test_from_both_removes_the_card_and_the_copy(phone):
+    open_deleting_sd(phone)
+    phone.locator(f"{SHEET} [data-sd-clip='{LOCAL}'] [data-remove]").click()
+    phone.locator(f"{SHEET} [data-remove-choice='both']").click()
+    phone.wait_for_function("window.asked.some((m) => m.type === 'media_source/local_source/remove')")
+    assert [m["files"] for m in asked(phone, "neolink/sd_delete")] == [[LOCAL]]
+    assert [m["media_content_id"] for m in asked(phone, "media_source/local_source/remove")] == [
+        f"media-source://media_source/media/eufy/T86P2ABC/{LOCAL}"
+    ]
+
+
+def test_a_recording_only_on_the_card_is_deleted_from_the_camera(phone):
+    open_deleting_sd(phone)
+    phone.locator(f"{SHEET} [data-sd-clip='{ON_CARD}'] [data-remove]").click()
+    assert phone.locator(f"{SHEET} [data-remove-choice]").count() == 1
+    assert "karty kamery" in phone.locator(f"{SHEET} [data-remove-ask] p").inner_text() or "card" in (
+        phone.locator(f"{SHEET} [data-remove-ask] p").inner_text()
+    )
+    phone.locator(f"{SHEET} [data-remove-yes]").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-clip='{ON_CARD}']", state="detached")
+    assert [m["files"] for m in asked(phone, "neolink/sd_delete")] == [[ON_CARD]]
+
+
+def test_a_card_that_refuses_keeps_the_recording_and_says_so(phone):
+    open_deleting_sd(phone)
+    phone.evaluate("() => { window.cardRefuses = true; }")
+    phone.locator(f"{SHEET} [data-sd-clip='{LOCAL}'] [data-remove]").click()
+    phone.locator(f"{SHEET} [data-remove-choice='both']").click()
+    phone.wait_for_selector(f"{SHEET} [data-sd-status].error")
+    assert phone.locator(f"{SHEET} [data-sd-clip='{LOCAL}']").count() == 1
+    # The card kept it, so its copy in Home Assistant stays too.
+    assert asked(phone, "media_source/local_source/remove") == []

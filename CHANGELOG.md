@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0 (2026-12-05)
+
+- **A camera that does not work at the end of the strip** fills the strip's height: alone in the last column it
+  took only the top half, with a hole under it.
+- **A recording deleted from the camera's card**: a camera whose card can lose a recording (`sd_recordings.delete`,
+  eufy cameras that are their own station) asks, at the bin of a copied recording, where from: Home Assistant, the
+  camera or both. A recording only on the card gets a bin too, deleting it from the camera. "Both" deletes on the card
+  first, so a recording the card keeps also keeps its copy. Administrators only, as before.
+
 ## 1.9.0 (2026-12-05)
 
 - **A recording of the card big**: a tap on a tile of the card's list shows its picture (640 x 360) over the window,

@@ -205,6 +205,10 @@ export const cameraStyles = css`
   .siren-actions .danger {
     background: #d70015;
   }
+  /* Where from: one choice under another, Cancel last. */
+  .siren-actions.many {
+    grid-template-columns: 1fr;
+  }
   header .ptz-toggle {
     border-radius: 50%;
   }

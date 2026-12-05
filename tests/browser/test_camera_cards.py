@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from .test_shortcuts import mount_admin
 
 SHEET = "home-dashboard-sheet"
@@ -231,3 +233,24 @@ def test_the_corners_of_the_strip_are_round_and_clipped(tablet):
         const style = getComputedStyle(first); return [style.borderTopLeftRadius, style.clipPath]; }""")
     assert clip[0] == "24px"
     assert "round 24px" in clip[1]
+
+
+@pytest.mark.parametrize("device", ["tablet", "phone"])
+def test_a_camera_left_alone_at_the_end_fills_the_height_of_the_strip(device, request):
+    # Cameras that do not work go last, into the column of two small pictures; one left over alone took only the top
+    # half, with a hole under it.
+    page = request.getfixturevalue(device)
+    mount_admin(page, {})
+    page.wait_for_selector("home-dashboard-page .cameras [data-camera]")
+    page.evaluate("""() => { const hass = window.card.hass; const states = { ...hass.states };
+        for (const id of ['image.unit_09_last_screen', 'image.unit_10_last_screen']) states[id] = { ...states[id], state: 'unavailable' };
+        window.card.hass = { ...hass, states }; }""")
+    page.wait_for_function("() => window.card.shadowRoot.querySelectorAll('.camera.offline').length === 3")
+    last = page.evaluate("""() => { const column = [...window.card.shadowRoot.querySelectorAll('.camera-column')].at(-1);
+        const cameras = [...column.querySelectorAll('.camera')];
+        return { stacked: column.classList.contains('stacked'), offline: cameras.map((c) => c.classList.contains('offline')),
+            column: column.getBoundingClientRect().height, camera: cameras[0].getBoundingClientRect().height,
+            corner: getComputedStyle(cameras[0]).borderBottomRightRadius }; }""")
+    assert last["stacked"] and last["offline"] == [True]
+    assert abs(last["camera"] - last["column"]) < 1
+    assert last["corner"] == "24px"
