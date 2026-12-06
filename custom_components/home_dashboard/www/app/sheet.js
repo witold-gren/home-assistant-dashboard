@@ -65,6 +65,10 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     _bare: { state: true },
     // A picture being taken in a camera window: {cameraId, step: loading | done | failed}.
     _snap: { state: true },
+    // A frame of the recording that plays, being kept as a picture (sheet-camera.js).
+    _frameSnap: { state: true },
+    // Which of the recordings on the disk show: all, only videos or only pictures (sheet-recordings.js).
+    _diskFilter: { state: true },
     _heard: { state: true },
     _zoomScale: { state: true },
     _quickMenu: { state: true },

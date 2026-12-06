@@ -5,6 +5,8 @@ Assistant, at ``snapshots/<camera>/<YYYY-MM-DD>/<HHMMSS>.jpg``, where the window
 it beside the clips:
 
 - with a JPEG as the body, that picture: a frame of the live view, taken in the browser;
+- with a JPEG and ``&at=<unix seconds>``, a frame of a recording: kept under the day and the time of that
+  frame, so it stands among the clips beside the recording it comes from, not at the moment it was taken;
 - without a body, a picture the camera takes now. A camera that sleeps on a battery (eufy) has a
   button to take a screenshot and an image of its last screen on the same device: the button is
   pressed and the next picture of that image is kept (it takes some seconds to wake). Any other
@@ -37,6 +39,9 @@ URL = f"/api/{DOMAIN}/snapshot"
 FOLDER = "snapshots"
 JPEG_START = b"\xff\xd8"
 MAX_BYTES = 15 * 1024 * 1024
+# A frame of a recording is from the past: from 2000 on, and not later than a minute from now (clocks differ).
+EARLIEST_FRAME = 946_684_800
+FRAME_AHEAD_S = 60
 # A camera on a battery wakes, connects and sends its picture: some seconds, more on a poor link.
 WAKE_TIMEOUT = 45
 IMAGE_TIMEOUT = 15
@@ -81,6 +86,19 @@ def keep_picture(root: Path, camera: str, data: bytes, now) -> tuple[str, str]:
         number += 1
     (folder / name).write_bytes(data)
     return f"{FOLDER}/{camera}/{day}/{name}", name
+
+
+def frame_time(value: str | None, now):
+    """The moment of a recording's frame (`at`, unix seconds) in the local time zone; None without one."""
+    if value in (None, ""):
+        return None
+    try:
+        seconds = float(value)
+    except ValueError as err:
+        raise SnapshotError("`at` is not a time") from err
+    if not EARLIEST_FRAME <= seconds <= now.timestamp() + FRAME_AHEAD_S:
+        raise SnapshotError("`at` is not a moment of a recording")
+    return dt_util.as_local(dt_util.utc_from_timestamp(seconds))
 
 
 def _device_entity(hass: HomeAssistant, entity_id: str, domain: str, ending: str) -> str | None:
@@ -168,11 +186,15 @@ class SnapshotView(HomeAssistantView):
         try:
             if entity_id.split(".", 1)[0] not in ("camera", "image") or hass.states.get(entity_id) is None:
                 raise SnapshotError(f"Unknown camera: {entity_id}", HTTPStatus.NOT_FOUND)
+            # A frame of a recording carries its own moment; checked before the body is read.
+            at = frame_time(request.query.get("at"), dt_util.now())
             body = await read_body(request)
             if len(body) > MAX_BYTES:
                 raise SnapshotError("The picture is too big", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if body and not body.startswith(JPEG_START):
                 raise SnapshotError("The picture is not a JPEG")
+            if at is not None and not body:
+                raise SnapshotError("A frame of a recording comes as a JPEG")
             try:
                 data = body or await take_picture(hass, entity_id)
             except SnapshotError:
@@ -182,7 +204,7 @@ class SnapshotView(HomeAssistantView):
             if not data:
                 raise SnapshotError("The camera gave no picture", HTTPStatus.BAD_GATEWAY)
             key, root = media_root(hass)
-            now = dt_util.now()
+            now = at or dt_util.now()
             path, name = await hass.async_add_executor_job(
                 keep_picture, root, camera_folder(entity_id), data, now
             )
@@ -194,7 +216,7 @@ class SnapshotView(HomeAssistantView):
                 "media_content_id": f"media-source://media_source/{key}/{path}",
                 "name": name,
                 "time": now.isoformat(),
-                "taken": "frame" if body else "camera",
+                "taken": "recording" if at else "frame" if body else "camera",
             }
         )
 

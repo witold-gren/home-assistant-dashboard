@@ -1,7 +1,7 @@
 // All cameras, and the recordings on a camera's own card and on the disk of Home Assistant. A part of the sheet (sheet.js), as a mixin of its methods.
 
 import { html, nothing } from "../vendor/lit-all.min.js";
-import { clipThumbnail } from "./clip-thumbs.js";
+import { clipThumbnail, serverThumbnail } from "./clip-thumbs.js";
 import { batteryBadge, streamDot } from "./connections.js";
 import { translate } from "./i18n.js";
 import { readStored, writeStored } from "./stored.js";
@@ -200,6 +200,10 @@ export const RecordingSheets = (Base) =>
     _seekWhenLoaded(at) {
       const sheet = this.sheet;
       this._recordingDay = localDay(new Date(at * 1000));
+      // A recording picked in the list plays with its line of time shown: where it is and what plays, at once.
+      this._lineOpen = true;
+      this._camerasOpen = false;
+      this._bare = false;
       const started = Date.now();
       clearInterval(this._seekTimer);
       this._seekTimer = setInterval(() => {
@@ -575,8 +579,12 @@ export const RecordingSheets = (Base) =>
       for (const { items } of days) {
         for (const item of items) {
           if (item.thumbnail || !item.id || this._diskThumbs.has(item.id)) continue;
-          // A picture is its own thumbnail.
-          const picture = item.photo ? source.url(item) : clipThumbnail(item.id, () => source.url({ id: item.id }));
+          // Home Assistant's small picture first (made once for every device); else a picture is its own thumbnail and
+          // a recording gets a frame taken here.
+          const server = () => serverThumbnail(this.hass, item.id);
+          const picture = item.photo
+            ? clipThumbnail(item.id, null, null, { server }).then((small) => small ?? source.url(item))
+            : clipThumbnail(item.id, () => source.url({ id: item.id }), undefined, { server });
           picture.then((picture) => {
             if (!picture || this.sheet !== sheet) return;
             this._diskThumbs.set(item.id, picture);
@@ -694,10 +702,10 @@ export const RecordingSheets = (Base) =>
 
     // A recording brought down to this device. A phone may not let the share sheet open after the wait for the file:
     // the button then says the file is ready, and the next tap saves it.
-    _renderDownload(key, item) {
+    _renderDownload(key, item, how = {}) {
       const state = this._downloads?.get(key);
       const icon = { loading: null, ready: "mdi:content-save-outline", done: "mdi:check", failed: "mdi:alert-circle-outline" }[state?.step] ?? "mdi:download";
-      const label = state?.step === "ready" ? this._t("download_ready") : state?.step === "failed" ? this._t("download_failed") : this._t("download");
+      const label = state?.step === "ready" ? this._t("download_ready") : state?.step === "failed" ? this._t("download_failed") : this._t(how.label ?? "download");
       return html`<button
         class="download-button ${state?.step ?? ""}"
         aria-label=${label}
@@ -707,21 +715,22 @@ export const RecordingSheets = (Base) =>
         ?disabled=${state?.step === "loading"}
         @click=${(event) => {
           event.stopPropagation();
-          this._download(key, item);
+          this._download(key, item, how);
         }}
       >
         ${icon ? html`<ha-icon .icon=${icon}></ha-icon>` : html`<i class="spinner" data-download-spinner></i>`}
       </button>`;
     }
 
-    async _download(key, item) {
+    // `how`: where it comes from (`source`, else the list of the disk) and the camera's name for the file (`name`).
+    async _download(key, item, { source = null, name: camera = null } = {}) {
       this._downloads ??= new Map();
       const sheet = this.sheet;
       const set = (state) => {
         this._downloads.set(key, state);
         this.requestUpdate();
       };
-      const name = clipFileName(this.sheet.name, item.start, item.photo ? "jpg" : "mp4");
+      const name = clipFileName(camera ?? this.sheet.name, item.start, item.photo ? "jpg" : "mp4");
       const save = async (blob) => {
         try {
           const how = await saveClip(blob, name);
@@ -738,7 +747,7 @@ export const RecordingSheets = (Base) =>
       }
       set({ step: "loading" });
       try {
-        const url = await this._disk.source.download({ id: item.id, start: item.start, end: item.end, photo: item.photo });
+        const url = await (source ?? this._disk.source).download({ id: item.id, start: item.start, end: item.end, photo: item.photo });
         const blob = await fetchClip(url);
         if (this.sheet !== sheet) return;
         await save(blob);
@@ -761,14 +770,24 @@ export const RecordingSheets = (Base) =>
         return seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`;
       };
       const more = disk?.days && disk.next < disk.days.length;
+      // Only videos, only pictures, or all: a list of a camera that has both.
+      const filter = this._diskFilter ?? "all";
+      const both = Boolean(disk?.source?.clips && this.sheet.cameraId);
+      const kept = (item) => !both || filter === "all" || (filter === "photos") === Boolean(item.photo);
+      const days = (disk?.days_loaded ?? [])
+        .map(({ day, items }) => ({ day, items: items.filter(kept) }))
+        .filter(({ items }) => items.length);
       return html`
         ${this._renderHeader(`${this._t("disk_title")} · ${this.sheet.name ?? ""}`, true, false)}
+        ${both ? this._renderDiskFilter(filter) : nothing}
         ${disk?.error ? html`<p class="sd-status error">${this._t("sd_error", { error: disk.error })}</p>` : nothing}
         ${disk?.days && !disk.days_loaded.length && !more && !disk.loading
           ? html`<p class="hint" data-disk-empty>${this._t("disk_empty")}</p>`
-          : nothing}
+          : disk?.days_loaded?.length && !days.length && !more && !disk.loading
+            ? html`<p class="hint" data-disk-none>${this._t(`disk_none_${filter}`)}</p>`
+            : nothing}
         <div class="sd-days">
-          ${(disk?.days_loaded ?? []).map(
+          ${days.map(
             ({ day, items }) => html`
               <section class="sd-day" data-disk-day=${day}>
                 <h3>
@@ -817,6 +836,25 @@ export const RecordingSheets = (Base) =>
           ? html`<p class="sd-status disk-more" data-disk-more>${this._t("sd_loading")}</p>`
           : nothing}
       `;
+    }
+
+    _renderDiskFilter(filter) {
+      return html`<div class="disk-filter" role="group" aria-label=${this._t("disk_filter")} data-disk-filter>
+        ${["all", "videos", "photos"].map(
+          (kind) => html`<button
+            class=${kind === filter ? "on" : ""}
+            aria-pressed=${kind === filter ? "true" : "false"}
+            data-disk-filter-kind=${kind}
+            @click=${() => {
+              this._diskFilter = kind;
+              // Fewer shown, the end of the list may be in sight: the next days are read.
+              requestAnimationFrame(() => this._watchDiskEnd());
+            }}
+          >
+            ${this._t(`disk_filter_${kind}`)}
+          </button>`,
+        )}
+      </div>`;
     }
 
     // A picture of the list, over the window at its whole size; a tap anywhere closes it.
@@ -1290,7 +1328,7 @@ export const RecordingSheets = (Base) =>
                 @timeline-clip-seek=${(event) => this._clipSeek(event.detail)}
                 @timeline-play=${(event) => this._timelinePlay(event)}
                 @timeline-live=${() => this._timelineLive(cameraId)}
-              ></home-dashboard-timeline>
+              >${this._renderClipActions(recordings, cameraId, shown.name)}</home-dashboard-timeline>
           <button
             class="landscape-only line-button ${this._lineOpen ? "on" : ""}"
             aria-label=${this._t("recordings_line")}
@@ -1307,6 +1345,18 @@ export const RecordingSheets = (Base) =>
           <span class="landscape-only snap-side ${talk ? "over-talk" : ""}">${this._renderSnap(cameraId, "side")}</span>
         </div>
       `;
+    }
+
+    // Over the line while a recording plays: download it (to send it to the family) and keep the frame shown as a
+    // picture. In the line's own corner, apart from the buttons of the camera itself.
+    _renderClipActions(recordings, cameraId, name) {
+      const clip = this._clip;
+      if (!clip || !recordings) return nothing;
+      const source = { download: (item) => (recordings.download ? recordings.download(item) : recordings.url(item)) };
+      return html`<span slot="clip-actions" class="clip-actions" data-clip-actions>
+        ${this._renderDownload(`clip:${clip.id ?? clip.start}`, { id: clip.id, start: clip.start, end: clip.end }, { source, name, label: "clip_download" })}
+        ${this._renderFrameSnap(cameraId)}
+      </span>`;
     }
 
     // A camera that can turn: a ring of arrows over the picture, and its saved positions in a list under it.

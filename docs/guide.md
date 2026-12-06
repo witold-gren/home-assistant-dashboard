@@ -403,9 +403,19 @@ each connection with its start, end and length. Connections over 5 minutes are r
 The film button looks for the recordings on the line of time without searching along it: upright it stands at the
 left over the line of time, on its side beside the line's button. It lists them by day, newest first (for Frigate its
 detections, with their pictures), and reads more days as the list is scrolled to its end. A tap goes back to the
-camera at that recording: its day is chosen, the line moves to it and it plays. Recorded files on the disk (eufy,
-Neolink) have no pictures of their own, so the dashboard takes a frame from the first second of each file (two files at
-a time) and keeps it on this device: the next time the pictures are there at once.
+camera at that recording: its day is chosen, the line moves to it and it plays, with the line of time open (also on
+a phone on its side), so the time of what plays is in sight. **All / Videos / Pictures** above the list shows only the
+recordings or only the pictures. Recorded files on the disk (eufy, Neolink) have no pictures of their own: Home
+Assistant makes a small one of each (a frame one second in, 320 px wide, with ffmpeg) the first time it is asked for and
+keeps it in `.cache/home_dashboard/clip_thumbs` of the configuration folder, so every phone and tablet gets it at once
+afterwards; the pictures among the recordings come small the same way. Only when Home Assistant makes none does the
+browser take the frame itself. The device keeps them too, so the next time they are there at once.
+
+**While a recording plays**, two buttons stand in the right corner over the line of time, apart from the camera's
+own: the arrow **downloads the recording shown** (as the arrow of the list does, without looking for it there), and
+the camera **keeps the frame shown as a picture**, e.g. for a building diary. The picture is dated with the time of
+that frame, not with now, so it stands in the list right after that recording. The button turns grey with a turning
+circle, then green when the picture is kept or red when it is not.
 
 **A picture** (the camera button: upright right of the recordings button, on its side in the right column over
 the talk button) keeps a picture of the camera with its recordings. While the live view plays it is the frame on the

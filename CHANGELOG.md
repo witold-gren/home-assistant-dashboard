@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.11.0 (2026-12-06)
+
+- **All / Videos / Pictures** above the list of recordings on the disk shows only the recordings or only the pictures.
+- **Small pictures of the recordings made once by Home Assistant**: a frame one second into each file (ffmpeg, 320 px)
+  is made the first time it is asked for and kept in `.cache/home_dashboard/clip_thumbs`, so every device gets it at
+  once; before, each browser read the start of every file over the network, two at a time. Pictures in the list come
+  small too. The browser takes the frame itself only when Home Assistant makes none. **Needs a restart of Home
+  Assistant.**
+- **A recording picked in the list plays with the line of time open**, also on a phone on its side.
+- **Keep the frame shown as a picture**: a camera button in the right corner over the line of time while a recording
+  plays. The picture is dated with the time of the frame (`at` of `/api/home_dashboard/snapshot`), so it stands right
+  after that recording. **Needs a restart of Home Assistant.**
+- **Download the recording shown**: an arrow beside it, without looking for the recording in the list. Both buttons
+  stand in the middle of the time and the zoom button, big enough for a finger on a tablet and apart from each other.
+
 ## 1.10.0 (2026-12-05)
 
 - **A camera that does not work at the end of the strip** fills the strip's height: alone in the last column it

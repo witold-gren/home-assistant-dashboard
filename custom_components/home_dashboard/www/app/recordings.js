@@ -1096,6 +1096,8 @@ export class HomeDashboardTimeline extends LitElement {
     return html`
       <div class="time ${this.live ? "quiet" : ""}" data-timeline-time>
         <!-- Live hides the time but keeps its room (.quiet), so the window does not move when LIVE is tapped. -->
+        <!-- The buttons of the recording that plays (the camera window's own: download, keep the frame). -->
+        <slot name="clip-actions"></slot>
         <strong>${this._clock(pick && !pick.hover ? pick.at : shown)}</strong>
         ${pick?.fine
           ? html`<small data-clip-hint>${t("clip_fine_hint")}</small>`
@@ -1221,10 +1223,20 @@ export class HomeDashboardTimeline extends LitElement {
         color: #ffffff;
       }
       .time {
+        position: relative;
+        align-self: stretch;
         display: flex;
         flex-direction: column;
         align-items: center;
         min-height: 40px;
+      }
+      /* The buttons of the recording that plays, in the right corner over the line. */
+      ::slotted([slot="clip-actions"]) {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        align-items: center;
       }
       /* Live needs no time over the line: LIVE is lit on it already. Upright the place stays, so nothing jumps. */
       .time.quiet {
@@ -1618,9 +1630,13 @@ export function diskSource(clips, photos) {
   };
 }
 
-/** Keeps a picture of the camera with its recordings: `frame` (a JPEG of the live view), or one it takes now. */
-export async function takeSnapshot(hass, cameraId, frame = null) {
-  const response = await hass.fetchWithAuth(`${SNAPSHOT_URL}?entity_id=${encodeURIComponent(cameraId)}`, {
+/**
+ * Keeps a picture of the camera with its recordings: `frame` (a JPEG of the live view), or one it takes now. A frame
+ * of a recording names its moment `at` (unix seconds): it is kept under that day and time, beside its recording.
+ */
+export async function takeSnapshot(hass, cameraId, frame = null, at = null) {
+  const moment = frame && Number.isFinite(at) ? `&at=${at.toFixed(3)}` : "";
+  const response = await hass.fetchWithAuth(`${SNAPSHOT_URL}?entity_id=${encodeURIComponent(cameraId)}${moment}`, {
     method: "POST",
     ...(frame ? { body: frame, headers: { "Content-Type": "image/jpeg" } } : {}),
   });

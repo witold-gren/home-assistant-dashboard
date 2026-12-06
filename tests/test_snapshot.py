@@ -180,3 +180,46 @@ async def test_only_someone_signed_in(hass: HomeAssistant, media: Path, hass_cli
     hass.states.async_set("camera.a", "idle")
     client = await hass_client_no_auth()
     assert (await client.post(f"{URL}?entity_id=camera.a", data=FRAME)).status == 401
+
+
+# A frame of a recording -----------------------------------------------------------------------------
+
+
+async def test_a_frame_of_a_recording_is_kept_at_the_time_of_that_frame(
+    hass: HomeAssistant, media: Path, hass_client
+) -> None:
+    """Taken on Sunday from a recording of Thursday: it stands among Thursday's clips, at its second."""
+    await hass.config.async_update(time_zone="Europe/Warsaw")
+    hass.states.async_set("camera.iwiny_slup", "idle")
+    frame_at = snapshot.dt_util.parse_datetime("2026-12-03T12:39:50.6+01:00").timestamp()
+    client = await hass_client()
+    with patch.object(
+        snapshot.dt_util, "now", return_value=snapshot.dt_util.parse_datetime("2026-12-06T10:00:00+01:00")
+    ):
+        response = await client.post(f"{URL}?entity_id=camera.iwiny_slup&at={frame_at}", data=FRAME)
+    assert response.status == 200, await response.text()
+    assert kept(media) == ["snapshots/iwiny_slup/2026-12-03/123950.jpg"]
+    answer = await response.json()
+    assert answer["taken"] == "recording"
+    assert answer["time"].startswith("2026-12-03T12:39:50")
+
+
+@pytest.mark.parametrize("at", ["soon", "100", "9999999999"])
+async def test_a_frame_time_that_is_no_moment_of_a_recording_is_refused(
+    hass: HomeAssistant, media: Path, hass_client, at: str
+) -> None:
+    hass.states.async_set("camera.a", "idle")
+    client = await hass_client()
+    response = await client.post(f"{URL}?entity_id=camera.a&at={at}", data=FRAME)
+    assert response.status == 400
+    assert kept(media) == []
+
+
+async def test_a_frame_of_a_recording_needs_the_frame(hass: HomeAssistant, media: Path, hass_client) -> None:
+    """With `at` and no body the camera is not woken for a picture of now, kept as a moment of the past."""
+    hass.states.async_set("camera.a", "idle")
+    client = await hass_client()
+    frame_at = snapshot.dt_util.now().timestamp() - 3600
+    response = await client.post(f"{URL}?entity_id=camera.a&at={frame_at}")
+    assert response.status == 400
+    assert kept(media) == []

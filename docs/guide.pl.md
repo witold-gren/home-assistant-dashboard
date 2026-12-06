@@ -408,9 +408,19 @@ końca i długością. Połączenia dłuższe niż 5 minut są czerwone; trwają
 Przycisk z filmem pozwala znaleźć nagrania z linii czasu bez przewijania jej: w pionie stoi z lewej nad linią czasu, w
 poziomie obok przycisku linii. Pokazuje nagrania według dni, najnowsze u góry (dla Frigate jego wykrycia z
 obrazkami), a kolejne dni doczytuje, gdy lista dojdzie do końca. Dotknięcie wraca do kamery w miejscu tego nagrania:
-wybiera jego dzień, przesuwa linię czasu i odtwarza je. Pliki nagrań z dysku (eufy, Neolink) nie mają własnych obrazków,
-więc dashboard bierze kadr z pierwszej sekundy pliku (dwa pliki naraz) i zapamiętuje go na tym urządzeniu: przy
-następnym otwarciu miniatury są od razu.
+wybiera jego dzień, przesuwa linię czasu i odtwarza je z otwartym panelem czasu (także na telefonie w poziomie), więc
+widać, który moment się ogląda. **Wszystko / Filmy / Zdjęcia** nad listą pokazuje tylko nagrania albo tylko zdjęcia.
+Pliki nagrań z dysku (eufy, Neolink) nie mają własnych obrazków: Home Assistant robi miniaturę każdego (kadr z pierwszej
+sekundy, 320 px szerokości, przez ffmpeg) przy pierwszym zapytaniu i trzyma ją w `.cache/home_dashboard/clip_thumbs`
+w folderze konfiguracji, więc potem każdy telefon i tablet dostaje ją od razu; zdjęcia na liście też przychodzą jako
+małe miniatury. Dopiero gdy Home Assistant jej nie zrobi, kadr bierze przeglądarka. Urządzenie też je zapamiętuje, więc
+przy następnym otwarciu są od razu.
+
+**Podczas oglądania nagrania** w prawym rogu nad linią czasu stoją dwa przyciski, osobno od przycisków samej kamery:
+strzałka **pobiera oglądane nagranie** (tak jak strzałka na liście, bez szukania go tam), a aparat **zapisuje widoczną
+klatkę jako zdjęcie**, np. do dziennika budowy. Zdjęcie dostaje datę i godzinę tej klatki, a nie bieżącą, więc na
+liście stoi zaraz za tym nagraniem. Przycisk robi się szary z kręcącym się kółkiem, potem zielony, gdy zdjęcie jest
+zapisane, albo czerwony, gdy się nie udało.
 
 **Zdjęcie** (przycisk aparatu: w pionie na prawo od przycisku nagrań, w poziomie w prawej kolumnie nad przyciskiem
 mówienia) zapisuje zdjęcie z kamery razem z jej nagraniami. Gdy działa podgląd na żywo, jest to klatka z ekranu w

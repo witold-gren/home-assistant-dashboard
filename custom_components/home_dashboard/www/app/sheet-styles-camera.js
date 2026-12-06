@@ -558,6 +558,61 @@ export const cameraStyles = css`
       transform: rotate(360deg);
     }
   }
+  /* Over the line of time while a recording plays: download it, keep the frame shown. Side by side in its corner,
+     apart from the buttons of the camera itself. */
+  /* Spaced apart and big enough for a finger on a tablet: neither is pressed by mistake for the other. */
+  .clip-actions {
+    display: flex;
+    gap: 18px;
+  }
+  .clip-actions .download-button,
+  .clip-action {
+    position: static;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
+    cursor: pointer;
+    --mdc-icon-size: 24px;
+  }
+  .clip-action.done {
+    background: rgba(52, 199, 89, 0.8);
+  }
+  .clip-action.failed {
+    background: rgba(229, 56, 59, 0.85);
+  }
+  .clip-action .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: download-spin 0.9s linear infinite;
+  }
+  /* All, only videos or only pictures: one row of choices under the title of the list. */
+  .disk-filter {
+    display: flex;
+    gap: 4px;
+    width: fit-content;
+    margin: 0 0 10px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.18);
+  }
+  .disk-filter button {
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    color: inherit;
+    cursor: pointer;
+  }
+  .disk-filter button.on {
+    background: var(--hd-accent);
+    color: var(--hd-accent-ink);
+  }
   .sd-clip {
     cursor: pointer;
   }

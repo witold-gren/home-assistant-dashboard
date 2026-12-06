@@ -525,6 +525,52 @@ export const CameraSheets = (Base) =>
       }, SNAP_SHOWN_MS);
     }
 
+    // A frame of the recording that plays, kept as a picture for a diary of the work: under the day and the second of
+    // that frame (not of now), so it stands in the list right beside its recording. Its own camera icon, apart from
+    // the button that asks the camera for a picture of now.
+    _renderFrameSnap(cameraId) {
+      if (!cameraId || !this._clip) return nothing;
+      const step = this._frameSnap?.step ?? "idle";
+      const label = this._t({ loading: "frame_snap_taking", done: "frame_snap_done", failed: "frame_snap_failed" }[step] ?? "frame_snap_take");
+      return html`<button
+        class="clip-action frame-snap ${step}"
+        aria-label=${label}
+        title=${label}
+        data-frame-snap
+        data-frame-snap-step=${step}
+        ?disabled=${step === "loading"}
+        @click=${(event) => {
+          event.stopPropagation();
+          this._takeFrameSnap(cameraId);
+        }}
+      >
+        ${step === "loading" ? html`<i class="spinner" data-frame-snap-spinner></i>` : html`<ha-icon icon="mdi:camera-outline"></ha-icon>`}
+      </button>`;
+    }
+
+    async _takeFrameSnap(cameraId) {
+      const video = this._clipVideo();
+      const clip = this._clip;
+      if (!video || !clip || this._frameSnap?.step === "loading") return;
+      const sheet = this.sheet;
+      clearTimeout(this._frameSnapTimer);
+      // The moment of the frame shown, read before the picture: a playing video moves on meanwhile.
+      const at = clip.start + video.currentTime;
+      this._frameSnap = { step: "loading" };
+      let step = "done";
+      try {
+        await takeSnapshot(this.hass, cameraId, await grabFrame(video), at);
+      } catch (error) {
+        step = "failed";
+        console.warn("Home Dashboard: frame not kept", error);
+      }
+      if (this.sheet !== sheet) return;
+      this._frameSnap = { step };
+      this._frameSnapTimer = setTimeout(() => {
+        if (this._frameSnap?.step === step) this._frameSnap = null;
+      }, SNAP_SHOWN_MS);
+    }
+
     _renderTalk(talk) {
       if (!talk) return nothing;
       if (talk.kind === "intercom") {
