@@ -1310,9 +1310,7 @@ def test_a_tile_sinks_under_the_finger_and_comes_back(moving_phone):
     mount(moving_phone)
     moving_phone.locator(TILE).first.scroll_into_view_if_needed()
     press_on(moving_phone, TILE)
-    pressed = moving_phone.locator(TILE).first.evaluate(
-        "(tile) => new DOMMatrix(getComputedStyle(tile).transform).a"
-    )
+    pressed = moving_phone.locator(TILE).first.evaluate("(tile) => Number(getComputedStyle(tile).scale)")
     assert pressed < 1
     moving_phone.mouse.up()
     moving_phone.wait_for_timeout(300)
@@ -1407,9 +1405,7 @@ def test_a_pressed_tile_sinks_clearly(moving_phone):
     moving_phone.locator(TILE).first.scroll_into_view_if_needed()
     press_on(moving_phone, TILE)
     moving_phone.wait_for_timeout(120)
-    scale = moving_phone.locator(TILE).first.evaluate(
-        "(tile) => new DOMMatrix(getComputedStyle(tile).transform).a"
-    )
+    scale = moving_phone.locator(TILE).first.evaluate("(tile) => Number(getComputedStyle(tile).scale)")
     assert scale <= 0.94
     moving_phone.mouse.up()
 
@@ -1844,3 +1840,27 @@ def test_a_scene_hidden_from_a_person_is_not_in_the_security_group(phone):
     )
     phone.wait_for_timeout(200)
     assert phone.locator("home-dashboard-page section[data-room='__security_group_2']").count() == 0
+
+
+def test_a_button_placed_by_a_transform_shrinks_where_it_is(moving_phone):
+    # The close button of a warning is centred with translateY(-50%): pressed, it used to jump down from under the
+    # finger, and the tap missed it
+    mount(moving_phone)
+    button = moving_phone.evaluate("""() => {
+        const host = document.createElement("div");
+        host.style.cssText = "position:fixed;top:200px;left:20px;width:300px;height:80px";
+        host.innerHTML = '<button style="position:absolute;top:50%;right:10px;width:28px;height:28px;'
+            + 'transform:translateY(-50%)">x</button>';
+        window.card.shadowRoot.appendChild(host);
+        window.closeButton = host.querySelector("button");
+        const box = window.closeButton.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.top };
+    }""")
+    moving_phone.mouse.move(button["x"], button["y"])
+    moving_phone.mouse.down()
+    moving_phone.wait_for_timeout(250)
+    pressed = moving_phone.evaluate("""() => { const box = window.closeButton.getBoundingClientRect();
+        return { centre: box.top + box.height / 2, scale: Number(getComputedStyle(window.closeButton).scale) }; }""")
+    moving_phone.mouse.up()
+    assert pressed["scale"] < 1
+    assert abs(pressed["centre"] - button["y"]) < 1

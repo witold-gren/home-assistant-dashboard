@@ -220,6 +220,10 @@ Kamera na baterię nigdy się nie pokaże, nawet gdy jej platforma jest na liśc
 rozpoznaje sam: jej urządzenie w Home Assistant ma czujnik poziomu baterii (`device_class: battery`). Działa to dla
 każdej marki. `battery_platforms` jest potrzebne tylko dla kamer, które baterii nie zgłaszają.
 
+W oknie kamery na baterię róg pokazuje, ile zostało, np. `76 % (−1 °C)`. Temperatura w nawiasie pojawia się, gdy
+urządzenie ma też czujnik temperatury baterii (`device_class: temperature`, z `battery` w identyfikatorze encji).
+Przydaje się zimą: bateria litowa poniżej ok. 0 °C się nie ładuje, ani z panelu słonecznego, ani z powerbanku.
+
 ### Kolejność i ukrywanie
 
 | Cel | Jak |
@@ -1847,5 +1851,7 @@ się od obecnej; *Przywróć jako szkic* robi z niej szkic do obejrzenia i opubl
 | Po restarcie Home Assistant z paska stanu znikają dzisiejsze wydarzenia | Naprawione: dashboard czyta je ponownie, gdy Home Assistant wróci, i co 15 s, dopóki kalendarz się uruchamia. Jeśli nadal ich brak, sprawdź, czy kalendarz działa w Home Assistant (Kalendarz w panelu bocznym). |
 | Edytor pokazuje `not a valid option at 'shared'` (albo inne pole) | Dashboard został zaktualizowany, ale Home Assistant nadal działa na starym kodzie, który tego pola nie zna. Uruchom ponownie Home Assistant, potem wczytaj edytor od nowa. |
 | Po restarcie Home Assistant lewy panel stanu na tablecie zasłania stronę, a jej prawa część jest ucięta albo chowa się pod panelem | Aplikacja wczytała stronę w tle (przy zgaszonym ekranie albo innym rozmiarze okna) i iOS nie powiadomił dashboardu, że kształt ekranu się zmienił: panel był narysowany dla tabletu w poziomie, a strona obok niego dla węższego ekranu. Od wersji 1.3.0 dashboard sprawdza to ponownie przy każdej zmianie rozmiaru, obrocie i powrocie ekranu i sam przywraca stronie miejsce (i znów chowa menu Home Assistant, gdy wróci); zapisuje wtedy w logu Home Assistant ostrzeżenie `Layout of a page put right` z tym, co zobaczył. W starszej wersji wczytaj aplikację od nowa. |
+| Na iPadzie górny pasek Ustawień (np. strony dodatku) jest ucięty u góry i nie da się kliknąć Wstecz | Aplikacja Home Assistant ma ustawione powiększenie strony inne niż 100% (Ustawienia → Aplikacja towarzysząca → Ogólne → Powiększenie strony). Przy pomniejszeniu, np. 85%, aplikacja iOS przesuwa niektóre strony Ustawień o wysokość paska stanu; to błąd aplikacji, nie dashboardu. Ustaw 100% albo wracaj gestem od lewej krawędzi ekranu, który otwiera menu Home Assistant. |
+| Przycisk X na karcie ostrzeżenia (np. „Kamery na baterię”) ucieka w dół pod palcem i nie da się go kliknąć | Naprawione: efekt wciśnięcia zastępował przesunięcie, które trzyma przycisk na środku karty, więc wciśnięty X skakał o pół swojej wysokości w dół. Teraz zmniejsza się w miejscu. Na starszej wersji kliknij szybko, bez przytrzymania. |
 
 Więcej, z dokładnymi komunikatami, jest w [FAQ w README](../README.pl.md#faq).

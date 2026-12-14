@@ -13,8 +13,10 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const PRESS_DELAY_MS = 60;
 const PRESS_MS = 90;
 const RELEASE_MS = 260;
-const PRESSED = { transform: "scale(0.93)", opacity: 0.65 };
-const RESTING = { transform: "scale(1)", opacity: 1 };
+// `scale` on its own, not `transform`: it adds to the transform of the element, so a button placed by one (the close
+// button of a warning, centred with translateY(-50%)) shrinks where it is instead of jumping from under the finger.
+const PRESSED = { scale: "0.93", opacity: 0.65 };
+const RESTING = { scale: "1", opacity: 1 };
 
 let press = null;
 

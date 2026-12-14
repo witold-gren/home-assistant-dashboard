@@ -29,15 +29,20 @@ export function batteryIcon(level) {
 }
 
 /**
- * The battery of a camera in the corner of its picture, red when low; the dot of an open stream, which takes the same
- * corner, goes inside it.
+ * The battery of a camera in the corner of its picture, red when low, with the battery's temperature in brackets when
+ * the camera reports it; the dot of an open stream, which takes the same corner, goes inside it.
  */
 export function batteryBadge(battery, streaming, language) {
   if (!battery) return nothing;
-  const label = translate(language, "camera_battery", { level: battery.level });
+  const temperature = battery.temperature
+    ? `${String(battery.temperature.value).replace("-", "\u2212")} ${battery.temperature.unit}`
+    : null;
+  const label = temperature
+    ? translate(language, "camera_battery_temperature", { level: battery.level, temperature })
+    : translate(language, "camera_battery", { level: battery.level });
   return html`<span class="camera-battery ${battery.low ? "low" : ""}" data-camera-battery=${battery.level} role="img" aria-label=${label} title=${label}>
     ${streaming ? html`<i class="dot" data-stream-dot aria-label=${translate(language, "stream_open")}></i>` : nothing}
-    <ha-icon .icon=${batteryIcon(battery.level)}></ha-icon>${battery.level} %
+    <ha-icon .icon=${batteryIcon(battery.level)}></ha-icon>${battery.level} %${temperature ? html` <span data-battery-temperature>(${temperature})</span>` : nothing}
   </span>`;
 }
 

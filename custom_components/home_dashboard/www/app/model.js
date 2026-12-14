@@ -834,18 +834,36 @@ export function entitiesOfDevice(hass, deviceId) {
 const isBatterySensor = (hass, id) =>
   domainOf(id) === "sensor" && hass.states[id]?.attributes?.device_class === "battery";
 
+/** A temperature sensor of a battery (its id says so), not a thermometer of the room the camera sees. */
+const isBatteryTemperatureSensor = (hass, id) =>
+  domainOf(id) === "sensor" &&
+  hass.states[id]?.attributes?.device_class === "temperature" &&
+  /battery|bateri/i.test(id);
+
 /**
  * The battery of a camera, `{ level, low }`, from a battery sensor of its device, or of the device of the camera
- * that plays its picture live or stands for it in another integration; null for a camera without one.
+ * that plays its picture live or stands for it in another integration; null for a camera without one. A device that
+ * also reports the battery's temperature adds `temperature: { value, unit }` (a battery below freezing does not
+ * charge, so the window shows it beside the level).
  */
 export function cameraBattery(hass, entityId, config) {
   const devices = [entityId, config?.cameras?.live?.[entityId], config?.cameras?.controls?.[entityId]]
     .map((id) => id && hass.entities[id]?.device_id)
     .filter(Boolean);
   for (const deviceId of devices) {
-    const sensor = entitiesOfDevice(hass, deviceId).find((id) => isBatterySensor(hass, id));
+    const ids = entitiesOfDevice(hass, deviceId);
+    const sensor = ids.find((id) => isBatterySensor(hass, id));
     const level = Number.parseFloat(hass.states[sensor]?.state);
-    if (Number.isFinite(level)) return { level: Math.round(level), low: level <= LOW_BATTERY };
+    if (!Number.isFinite(level)) continue;
+    const battery = { level: Math.round(level), low: level <= LOW_BATTERY };
+    const thermometer = ids.find((id) => isBatteryTemperatureSensor(hass, id));
+    const degrees = Number.parseFloat(hass.states[thermometer]?.state);
+    if (Number.isFinite(degrees))
+      battery.temperature = {
+        value: Math.round(degrees),
+        unit: hass.states[thermometer].attributes.unit_of_measurement ?? "°C",
+      };
+    return battery;
   }
   return null;
 }

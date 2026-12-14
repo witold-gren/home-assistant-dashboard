@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.0 (2026-12-14)
+
+- **The temperature of a camera's battery** stands in brackets beside its level in the corner of its window, e.g.
+  `76 % (−1 °C)`, when the device reports it: below about 0 °C a battery does not charge.
+- **The document goes back to its top after the keyboard of iOS**: iOS slides the whole document up for its keyboard
+  (a message of the intercom, a code of the alarm) and does not always slide it back. The dashboard scrolls it back
+  once a text field is let go and when leaving for another page of Home Assistant.
+- **The close button of a warning stays under the finger**: the answer to a press shrank buttons with `transform`,
+  which replaced the one that centres the button (`translateY(-50%)`); pressed, it jumped down and the tap missed it.
+  The press now uses `scale`, which adds to the transform of the element.
+
 ## 1.11.0 (2026-12-06)
 
 - **All / Videos / Pictures** above the list of recordings on the disk shows only the recordings or only the pictures.

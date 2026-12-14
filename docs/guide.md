@@ -222,6 +222,11 @@ A camera on a battery never appears, even when its platform is listed. The dashb
 device in Home Assistant has a battery level sensor (`device_class: battery`). This works for every brand.
 `battery_platforms` is needed only for cameras that do not report a battery.
 
+In the window of a battery camera the corner shows how much is left, e.g. `76 % (−1 °C)`. The temperature in
+brackets appears when the device also has a temperature sensor of its battery (`device_class: temperature`, with
+`battery` in its entity id). It matters in winter: a lithium battery below about 0 °C does not charge, not even from
+a solar panel or a power bank.
+
 ### Order and hiding
 
 | Goal | How |
@@ -1849,5 +1854,7 @@ differs from the version now; *Take back as a draft* makes it the draft, to look
 | After a restart of Home Assistant today's events are missing from the status bar | Fixed: the dashboard reads them again once Home Assistant is back, and every 15 s while a calendar is still starting. If they stay missing, check that the calendar works in Home Assistant (Calendar in the sidebar). |
 | The editor shows `not a valid option at 'shared'` (or another field) | The dashboard was updated but Home Assistant still runs the old code, which does not know that field. Restart Home Assistant, then reload the editor. |
 | After a restart of Home Assistant the status bar on the left of a tablet covers the page, whose right part is cut off or under the bar | The app loaded the page in the background (screen dark or another size) and iOS did not tell the dashboard the shape of the screen changed: the bar was drawn for a tablet on its side, the page beside it for a narrower screen. Since 1.3.0 the dashboard checks it again at every resize, turn and return of the screen and puts the room of the page right by itself (and hides the menu of Home Assistant again when it comes back); it writes a warning `Layout of a page put right` to the log of Home Assistant with what it saw. On an older version load the app afresh. |
+| On an iPad the top bar of Settings (e.g. the page of an add-on) is cut off at the top and Back cannot be tapped | The Home Assistant app has a page zoom other than 100% (Settings → Companion app → General → Page zoom). Zoomed out, e.g. to 85%, the iOS app shifts some pages of Settings up by the height of the status bar; it is a bug of the app, not of the dashboard. Set 100%, or go back with a swipe from the left edge of the screen, which opens the menu of Home Assistant. |
+| The X on a warning card (e.g. “Battery cameras”) runs down from under the finger and cannot be tapped | Fixed: the answer to a press replaced the shift that keeps the button in the middle of the card, so the pressed X jumped down by half its height. Now it shrinks where it is. On an older version tap quickly, without holding. |
 
 The [FAQ in the README](../README.md#faq) has more, with exact messages.

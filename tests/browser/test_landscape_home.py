@@ -121,3 +121,67 @@ def test_a_wide_phone_on_its_side_is_not_a_tablet_either(phone):
         )
         == "phone"
     )
+
+
+# A document taller than the screen, scrolled away as iOS does when its keyboard opens over a text field.
+SLIDE_DOCUMENT = """() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "3000px";
+    document.body.appendChild(spacer);
+    window.scrollTo(0, 300);
+    return window.scrollY;
+}"""
+
+
+def test_another_page_of_home_assistant_starts_with_the_document_at_its_top(phone):
+    phone.evaluate(FAKE_APP, ["docked", True])
+    mount(phone)
+    assert phone.evaluate(SLIDE_DOCUMENT) == 300
+    go(phone, "/config/app/eufy")
+    # The top bar of Settings (and its Back) is not left under the status bar of the app
+    assert phone.evaluate("window.scrollY") == 0
+
+
+def test_a_dashboard_taken_away_leaves_the_document_at_its_top(phone):
+    mount(phone)
+    assert phone.evaluate(SLIDE_DOCUMENT) == 300
+    phone.evaluate("document.querySelector('home-dashboard-chrome').remove()")
+    assert phone.evaluate("window.scrollY") == 0
+
+
+MOUNT_IN_ROOT = """async () => {
+    const root = document.createElement("hui-root");
+    const shadow = root.attachShadow({ mode: "open" });
+    shadow.innerHTML = '<div id="view"></div>';
+    document.body.appendChild(root);
+    const view = shadow.querySelector("#view");
+    window.card = await window.dashboard.mount(window.dashboard.hass(), {}, "home", view);
+    await window.card.updateComplete;
+    const input = document.createElement("input");
+    document.body.prepend(input);
+    window.field = input;
+}"""
+
+
+def test_the_document_slid_by_the_keyboard_goes_back_once_the_field_is_let_go(phone):
+    phone.evaluate(MOUNT_IN_ROOT)
+    # On the dashboard of Home Assistant the bar lives in its hui-root
+    phone.wait_for_function(
+        "document.querySelector('hui-root').shadowRoot.querySelector('home-dashboard-chrome') !== null"
+    )
+    phone.evaluate("window.field.focus()")
+    assert phone.evaluate(SLIDE_DOCUMENT) == 300
+    phone.evaluate("window.field.blur()")
+    phone.wait_for_function("window.scrollY === 0", timeout=2000)
+
+
+def test_without_the_view_of_home_assistant_the_document_keeps_its_place(phone):
+    # The preview of the editor has no hui-root: there the document is what scrolls
+    mount(phone)
+    phone.evaluate(
+        "() => { const input = document.createElement('input'); document.body.prepend(input); input.focus(); window.field = input; }"
+    )
+    assert phone.evaluate(SLIDE_DOCUMENT) == 300
+    phone.evaluate("window.field.blur()")
+    phone.wait_for_timeout(700)
+    assert phone.evaluate("window.scrollY") == 300

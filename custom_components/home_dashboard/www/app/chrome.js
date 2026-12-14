@@ -185,6 +185,16 @@ export function pageScroller(node) {
   return findRoot(node)?.shadowRoot?.getElementById("view") ?? window;
 }
 
+// iOS slides the whole document up to keep a text field above its keyboard (the message of the intercom, a code of
+// the alarm) and does not always slide it back when the keyboard goes. Home Assistant never scrolls the document
+// itself, so on its other pages the slid document kept the top bar under the status bar of the app, with Back out of
+// reach. The dashboard scrolls its view, never the document: a document scrolled away goes back to its top.
+export const KEYBOARD_MS = 400;
+
+export function resetDocumentScroll() {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+}
+
 export function findRoot(node) {
   let current = node;
   while (current) {
@@ -751,6 +761,7 @@ export class HomeDashboardChrome extends LitElement {
     document.addEventListener("visibilitychange", this._onVisible);
     window.addEventListener(PREFS_EVENT, this._onPrefs);
     window.addEventListener("location-changed", this._onLocation);
+    window.addEventListener("focusout", this._onFocusOut, { capture: true });
     this._lockZoom();
     for (const [name, handler] of this._edgeHandlers) window.addEventListener(name, handler, { capture: true, passive: true });
     this._ownPath = dashboardPath(window.location.pathname);
@@ -828,6 +839,9 @@ export class HomeDashboardChrome extends LitElement {
     document.removeEventListener("visibilitychange", this._onVisible);
     window.removeEventListener(PREFS_EVENT, this._onPrefs);
     window.removeEventListener("location-changed", this._onLocation);
+    window.removeEventListener("focusout", this._onFocusOut, { capture: true });
+    clearTimeout(this._keyboardTimer);
+    resetDocumentScroll();
     this._unlockZoom();
     this._restoreSidebar();
     this._tablet?.removeEventListener("change", this._onLayout);
@@ -864,8 +878,20 @@ export class HomeDashboardChrome extends LitElement {
   // On the dashboard the menu of Home Assistant hides; on any other page of Home Assistant it comes back.
   _followSidebar() {
     if (dashboardPath(window.location.pathname) === this._ownPath) this._hideSidebar();
-    else this._restoreSidebar();
+    else {
+      this._restoreSidebar();
+      resetDocumentScroll();
+    }
   }
+
+  // A text field let go: once the keyboard of iOS has gone, the document is back at its top. Only on the dashboard of
+  // Home Assistant, whose view scrolls; a page without it (the preview of the editor) scrolls the document itself.
+  _onFocusOut = () => {
+    clearTimeout(this._keyboardTimer);
+    this._keyboardTimer = setTimeout(() => {
+      if (pageScroller(this.card ?? this) !== window) resetDocumentScroll();
+    }, KEYBOARD_MS);
+  };
 
   _watchMenuGesture() {
     const main = document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main");

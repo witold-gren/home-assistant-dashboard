@@ -113,8 +113,14 @@ BATTERY = """(level) => {
     snapshot.states['sensor.slup_battery'] = { entity_id: 'sensor.slup_battery', state: level, attributes: { device_class: 'battery', unit_of_measurement: '%' } };
 }"""
 
+TEMPERATURE = """(degrees) => {
+    const snapshot = window.dashboard.snapshot;
+    snapshot.entities['sensor.slup_battery_temperature'] = { entity_id: 'sensor.slup_battery_temperature', device_id: 'slup', platform: 'eufy_sdk', hidden: false };
+    snapshot.states['sensor.slup_battery_temperature'] = { entity_id: 'sensor.slup_battery_temperature', state: degrees, attributes: { device_class: 'temperature', unit_of_measurement: '°C' } };
+}"""
 
-def with_battery(page, level: str, stream: str = "off") -> None:
+
+def with_battery(page, level: str, stream: str = "off", temperature: str | None = None) -> None:
     page.evaluate(
         SETUP,
         {
@@ -127,6 +133,8 @@ def with_battery(page, level: str, stream: str = "off") -> None:
     )
     page.evaluate(STREAM, {"state": stream})
     page.evaluate(BATTERY, level)
+    if temperature is not None:
+        page.evaluate(TEMPERATURE, temperature)
     mount_admin(page, {"cameras": {"tiles": ["image.slup_last_screen"]}})
 
 
@@ -173,6 +181,54 @@ def test_a_camera_without_a_battery_level_has_no_badge(tablet):
     )
     tablet.wait_for_selector(f"{SHEET} .stage")
     assert tablet.locator(f"{SHEET} [data-camera-battery]").count() == 0
+
+
+def test_the_window_of_a_camera_shows_the_battery_temperature_in_brackets(tablet):
+    """A battery below freezing does not charge, so its temperature stands beside the level."""
+    with_battery(tablet, "76", temperature="-1.4")
+    tablet.evaluate(
+        f"{CHROME}.open({{ type: 'sheet', sheet: {{ kind: 'camera', entityId: 'image.slup_last_screen' }} }})"
+    )
+    badge = tablet.locator(f"{SHEET} .stage > [data-camera-battery='76']")
+    badge.wait_for()
+    assert " ".join(badge.inner_text().split()) == "76 % (\u22121 °C)"
+    assert badge.bounding_box()["height"] < 30  # one line beside the level, not under it
+    assert badge.get_attribute("aria-label") == "Bateria 76 %, temperatura \u22121 °C"
+    assert "low" not in badge.get_attribute("class")
+
+
+def test_an_unknown_battery_temperature_leaves_only_the_level(tablet):
+    with_battery(tablet, "76", temperature="unavailable")
+    tablet.evaluate(
+        f"{CHROME}.open({{ type: 'sheet', sheet: {{ kind: 'camera', entityId: 'image.slup_last_screen' }} }})"
+    )
+    badge = tablet.locator(f"{SHEET} .stage > [data-camera-battery='76']")
+    badge.wait_for()
+    assert badge.inner_text().strip() == "76 %"
+    assert badge.locator("[data-battery-temperature]").count() == 0
+
+
+def test_only_a_battery_thermometer_counts_not_one_of_the_room(phone):
+    found = phone.evaluate("""async () => {
+        const m = await import('/custom_components/home_dashboard/www/app/model.js');
+        const hass = { entities: {
+            'camera.yard': { entity_id: 'camera.yard', device_id: 'cam' },
+            'sensor.yard_battery': { entity_id: 'sensor.yard_battery', device_id: 'cam' },
+            'sensor.yard_temperature': { entity_id: 'sensor.yard_temperature', device_id: 'cam' } },
+          states: {
+            'sensor.yard_battery': { state: '50', attributes: { device_class: 'battery' } },
+            'sensor.yard_temperature': { state: '7', attributes: { device_class: 'temperature' } } } };
+        const plain = m.cameraBattery(hass, 'camera.yard', { cameras: {} });
+        const withBattery = { entities: { ...hass.entities,
+            'sensor.yard_battery_temperature': { entity_id: 'sensor.yard_battery_temperature', device_id: 'cam' } },
+          states: { ...hass.states,
+            'sensor.yard_battery_temperature': { state: '3.6', attributes: { device_class: 'temperature', unit_of_measurement: '°F' } } } };
+        return [plain, m.cameraBattery(withBattery, 'camera.yard', { cameras: {} })];
+    }""")
+    assert found == [
+        {"level": 50, "low": False},
+        {"level": 50, "low": False, "temperature": {"value": 4, "unit": "°F"}},
+    ]
 
 
 def test_the_icon_of_a_battery_level(phone):
