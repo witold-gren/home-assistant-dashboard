@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.1 (2026-12-17)
+
+- **The question before downloading a whole day and the calendar of days stay in the middle of the screen**: in a list
+  scrolled down they went away with it, half out of sight, and left the bottom of the screen undimmed.
+
 ## 1.13.0 (2026-12-16)
 
 - **The days of the list of recordings can be chosen**: a button at the top opens a calendar with the days that have

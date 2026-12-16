@@ -936,7 +936,6 @@ export const RecordingSheets = (Base) =>
         ${more || disk?.loading || !disk
           ? html`<p class="sd-status disk-more" data-disk-more>${this._t("sd_loading")}</p>`
           : nothing}
-        ${this._renderDayAsk()} ${this._renderDayRange()}
       `;
     }
 

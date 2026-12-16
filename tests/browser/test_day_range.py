@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .conftest import ROOT
+from .test_day_download import fill_day
 from .test_disk_recordings import SHEET, open_camera
 from .test_recorded_live import FOLDER, LONG_AGO, TODAY, YESTERDAY
 from .test_shortcuts import mount_admin
@@ -70,7 +71,6 @@ def test_one_day_is_chosen_and_the_cross_shows_all_again(phone):
     phone.locator(CHIP).click()
     pick(phone, LONG_AGO)
     assert "dni z nagraniami: 1" in phone.locator(f"{RANGE} [data-range-hint]").inner_text()
-    phone.screenshot(path="/private/tmp/claude-501/s/725464347183/scratchpad/range-phone.png")
     # Nothing changes before "Show"
     assert shown(phone) == [YESTERDAY, LONG_AGO]
     phone.locator(f"{RANGE} [data-range-show]").click()
@@ -176,7 +176,6 @@ def test_the_calendar_fits_a_tablet_lying_down(tablet):
     # The calendar takes the whole width of the card
     assert abs(tablet.locator(RANGE).bounding_box()["width"] - (card["width"] - 32)) < 1
     assert card["y"] + card["height"] <= size["height"]
-    tablet.screenshot(path="/private/tmp/claude-501/s/725464347183/scratchpad/range-tablet.png")
 
 
 def test_weeks_months_and_labels(phone):
@@ -209,3 +208,34 @@ def test_the_calendar_comes_with_the_main_file_of_a_version_before(browser, base
     page.locator(CHIP).click()
     page.wait_for_selector(f"{RANGE} [data-range-day='{TODAY.isoformat()}']")
     page.close()
+
+
+# The middle of the card and the dimmed part, against the screen.
+OVER = """(name) => { const sheet = document.querySelector('home-dashboard-chrome').shadowRoot.querySelector('home-dashboard-sheet').shadowRoot;
+    const dim = sheet.querySelector(`[data-${name}]`); const card = dim.querySelector('.siren-card').getBoundingClientRect();
+    const all = dim.getBoundingClientRect(); const panel = sheet.querySelector('.panel');
+    return { scrolled: panel.scrollTop, off: Math.abs(card.top + card.height / 2 - innerHeight / 2), dim: [all.top, all.height, innerHeight] }; }"""
+
+
+def test_the_calendar_and_the_question_stay_in_the_middle_of_a_list_scrolled_down(moving_phone):
+    open_list(moving_phone)
+    wait_shown(moving_phone, [YESTERDAY, LONG_AGO])
+    fill_day(moving_phone, 60)
+    down = """(top) => { document.querySelector('home-dashboard-chrome').shadowRoot.querySelector('home-dashboard-sheet')
+        .shadowRoot.querySelector('.panel').scrollTop = top; }"""
+    for name, button in (
+        ("day-ask", f"{SHEET} [data-day-download='{YESTERDAY}']"),
+        ("day-range", CHIP),
+    ):
+        moving_phone.evaluate(down, 0)
+        moving_phone.locator(button).evaluate("(element) => element.click()")
+        moving_phone.wait_for_selector(f"{SHEET} [data-{name}]")
+        moving_phone.evaluate(down, 600)
+        moving_phone.wait_for_timeout(400)
+        seen = moving_phone.evaluate(OVER, name)
+        assert seen["scrolled"] > 300
+        assert seen["off"] < 2, (name, seen)
+        assert seen["dim"][0] == 0
+        assert seen["dim"][1] == seen["dim"][2]
+        moving_phone.keyboard.press("Escape")
+        moving_phone.wait_for_selector(f"{SHEET} [data-{name}]", state="detached")

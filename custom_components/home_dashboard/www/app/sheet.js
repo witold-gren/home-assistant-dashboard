@@ -787,7 +787,7 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     // A block of several groups without a card of its own: on a tablet a wider window with its groups in two columns,
     // so it fits without scrolling (a phone scrolls it).
     const roomy = this.sheet.kind === "panel" && !whole && !item?.card && !item?.tabs && (item?.groups?.length ?? 0) >= 2;
-    // A question to delete a recording and a picture of the list stand over the window, not in it: the window scrolls
+    // The questions of the list (delete, download a day, which days) and a picture of it stand over the window, not in it: the window scrolls
     // and holds a transform, which would carry them away with a list scrolled down.
     return html`
       <div class="scrim" @click=${this._close}></div>
@@ -808,7 +808,7 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
         ></div>
         ${renderers[this.sheet.kind].call(this)}
       </section>
-      ${this._renderRemoveAsk()} ${this._renderPhoto()} ${this._renderSdView()}
+      ${this._renderRemoveAsk()} ${this._renderDayAsk()} ${this._renderDayRange()} ${this._renderPhoto()} ${this._renderSdView()}
     `;
   }
 
