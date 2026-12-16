@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.13.0 (2026-12-16)
+
+- **The days of the list of recordings can be chosen**: a button at the top opens a calendar with the days that have
+  recordings marked; one tap is a day, two are a span, with shortcuts for today, yesterday, 7 and 30 days. Only the
+  chosen days are read, so a day of weeks ago opens without scrolling to it.
+- **A whole day of recordings or pictures at once**: a button beside the date downloads what the list shows of that day
+  (all, only videos or only pictures). On a phone or a tablet all the files go to one share sheet, which saves them to
+  Photos; a computer saves them one after another. More than 10 files are asked about first, a big day comes in parts
+  and only what did not come is tried again.
+- **The battery icon of a camera is green while it charges**, in the corner of its window, from the charging sensor of
+  its device (`device_class: battery_charging`). A low battery on its charger is not red meanwhile.
+- **Nothing over the picture jumps while a recording loads**: the line of time, the buttons and the header kept to the
+  edges of an empty box, the whole screen, until the recording had a size, and came back with every recording passed
+  (most on a tablet, with a band under the picture). They now wait where the last picture had them. The line of time is
+  also as high with the zoom button as without it.
+- The manifest names `ffmpeg`, which makes the thumbnails of recordings, so it is set up before the dashboard.
+
 ## 1.12.0 (2026-12-14)
 
 - **The temperature of a camera's battery** stands in brackets beside its level in the corner of its window, e.g.

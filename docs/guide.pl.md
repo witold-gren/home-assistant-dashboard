@@ -224,6 +224,10 @@ W oknie kamery na baterię róg pokazuje, ile zostało, np. `76 % (−1 °C)`. T
 urządzenie ma też czujnik temperatury baterii (`device_class: temperature`, z `battery` w identyfikatorze encji).
 Przydaje się zimą: bateria litowa poniżej ok. 0 °C się nie ładuje, ani z panelu słonecznego, ani z powerbanku.
 
+Ikona baterii jest zielona, gdy kamera się ładuje: mówi o tym czujnik jej urządzenia z `device_class:
+battery_charging`. Słaba bateria podłączona do ładowania nie jest wtedy czerwona. Czujnik mówi, że kamera dostaje
+prąd, a nie że poziom rośnie: przy słabym słońcu albo na mrozie może być włączony, choć procent spada.
+
 ### Kolejność i ukrywanie
 
 | Cel | Jak |
@@ -439,6 +443,20 @@ dotknięcie pokazuje je w całości, kosz usuwa, a strzałka pobiera.
 (*Zachowaj wideo* zapisuje do Zdjęć), komputer pobiera plik. Gdy telefon po czekaniu na plik nie pozwoli już otworzyć
 okna udostępniania, przycisk robi się niebieski: dotknięcie zapisuje nagranie. Wykrycie Frigate też przychodzi jako
 jeden plik MP4, a nie strumień, który odtwarza telefon.
+
+**Konkretny dzień albo zakres dni** wybiera przycisk <b class="ui">Wszystkie dni</b> u góry listy. Otwiera kalendarz,
+w którym dni z nagraniami są jaśniejsze i mają kropkę. Dotknięcie wybiera jeden dzień, dotknięcie drugiego dnia robi z
+nich zakres, a kolejne zaczyna od nowa. Skróty to <b class="ui">Dzisiaj</b>, <b class="ui">Wczoraj</b>,
+<b class="ui">7 dni</b> i <b class="ui">30 dni</b>. Lista zmienia się po <b class="ui">Pokaż</b>. Krzyżyk przy wybranych
+dniach przywraca wszystkie; zamknięcie okna też. Filtr działa razem z wyborem filmów i zdjęć.
+
+**Cały dzień naraz** pobiera przycisk <b class="ui">Pobierz</b> przy dacie: to, co pokazuje lista (wszystko, tylko filmy
+albo tylko zdjęcia), a przy więcej niż 10 plikach najpierw pyta. Przycisk pokazuje postęp, np. `7/15`; dotknięcie go
+przerywa. Telefon i tablet otwierają potem jedno okno udostępniania dla wszystkich plików, a zachowanie ich tam
+zapisuje je do Zdjęć. Gdy przycisk robi się niebieski (`Zapisz 15`), dotknij go, aby otworzyć to okno. Duży dzień
+(ponad ok. 200 MB albo 50 plików, w Chrome na Androidzie 10) przychodzi w kilku porcjach, każda z własnym oknem. Komputer zapisuje
+pliki jeden po drugim; przeglądarka może raz zapytać o zgodę na pobieranie wielu plików. `Brakuje: 2` oznacza pliki,
+których nie udało się pobrać: dotknięcie ponawia tylko te.
 
 ### Nagrania z karty kamery
 
@@ -1853,5 +1871,6 @@ się od obecnej; *Przywróć jako szkic* robi z niej szkic do obejrzenia i opubl
 | Po restarcie Home Assistant lewy panel stanu na tablecie zasłania stronę, a jej prawa część jest ucięta albo chowa się pod panelem | Aplikacja wczytała stronę w tle (przy zgaszonym ekranie albo innym rozmiarze okna) i iOS nie powiadomił dashboardu, że kształt ekranu się zmienił: panel był narysowany dla tabletu w poziomie, a strona obok niego dla węższego ekranu. Od wersji 1.3.0 dashboard sprawdza to ponownie przy każdej zmianie rozmiaru, obrocie i powrocie ekranu i sam przywraca stronie miejsce (i znów chowa menu Home Assistant, gdy wróci); zapisuje wtedy w logu Home Assistant ostrzeżenie `Layout of a page put right` z tym, co zobaczył. W starszej wersji wczytaj aplikację od nowa. |
 | Na iPadzie górny pasek Ustawień (np. strony dodatku) jest ucięty u góry i nie da się kliknąć Wstecz | Aplikacja Home Assistant ma ustawione powiększenie strony inne niż 100% (Ustawienia → Aplikacja towarzysząca → Ogólne → Powiększenie strony). Przy pomniejszeniu, np. 85%, aplikacja iOS przesuwa niektóre strony Ustawień o wysokość paska stanu; to błąd aplikacji, nie dashboardu. Ustaw 100% albo wracaj gestem od lewej krawędzi ekranu, który otwiera menu Home Assistant. |
 | Przycisk X na karcie ostrzeżenia (np. „Kamery na baterię”) ucieka w dół pod palcem i nie da się go kliknąć | Naprawione: efekt wciśnięcia zastępował przesunięcie, które trzyma przycisk na środku karty, więc wciśnięty X skakał o pół swojej wysokości w dół. Teraz zmniejsza się w miejscu. Na starszej wersji kliknij szybko, bez przytrzymania. |
+| Przy przewijaniu nagrań kamery dolny pasek i ikony opadają, a po wczytaniu wideo wracają na miejsce | Naprawione: pasek i przyciski trzymają się krawędzi obrazu, a nagranie, które się dopiero wczytuje, nie ma jeszcze rozmiaru, więc szły na brzeg ekranu. Teraz czekają tam, gdzie były przy ostatnim obrazie. Wczytaj dashboard od nowa, aby dostać poprawkę. |
 
 Więcej, z dokładnymi komunikatami, jest w [FAQ w README](../README.pl.md#faq).

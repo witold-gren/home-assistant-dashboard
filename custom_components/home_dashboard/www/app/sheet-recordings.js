@@ -3,6 +3,8 @@
 import { html, nothing } from "../vendor/lit-all.min.js";
 import { clipThumbnail, serverThumbnail } from "./clip-thumbs.js";
 import { batteryBadge, streamDot } from "./connections.js";
+import { ASK_OVER, DayDownload } from "./day-download.js";
+import { inRange, rangeLabel } from "./day-range.js";
 import { translate } from "./i18n.js";
 import { readStored, writeStored } from "./stored.js";
 import { clipPicker,
@@ -525,15 +527,31 @@ export const RecordingSheets = (Base) =>
       const sheet = this.sheet;
       const clips = recordingSource(this.hass, sheet.entityId, sheet.cameraId, this.config);
       const source = diskSource(clips, sheet.cameraId ? photoSource(this.hass, sheet.cameraId) : null);
-      this._disk = { source, days: null, next: 0, days_loaded: [], loading: true, error: null };
+      // The days chosen stay while a recording of them is looked at; another camera starts with all of its own.
+      if (this._diskRange?.camera !== sheet.entityId) this._diskRange = null;
+      this._disk = { source, all: null, days: null, next: 0, days_loaded: [], loading: true, error: null };
       try {
         const days = [...((await source?.days()) ?? [])].sort().reverse();
         if (this.sheet !== sheet) return;
-        this._disk = { ...this._disk, days, loading: false };
-        await this._loadDisk();
+        this._disk = { ...this._disk, all: days };
+        await this._readDisk();
       } catch (error) {
         if (this.sheet === sheet) this._disk = { ...this._disk, loading: false, error: error?.message ?? String(error) };
       }
+    }
+
+    // The list from its start: of all the days, or of the chosen ones.
+    _readDisk() {
+      const days = this._disk.all.filter((day) => inRange(day, this._diskRange));
+      this._disk = { ...this._disk, days, next: 0, days_loaded: [], loading: false };
+      return this._loadDisk();
+    }
+
+    _chooseDays(range) {
+      this._rangeOpen = false;
+      this._diskRange = range ? { ...range, camera: this.sheet.entityId } : null;
+      this._stopDay();
+      if (this._disk?.all) this._readDisk();
     }
 
     // The next days, until a screen's worth of recordings or the days run out.
@@ -567,7 +585,8 @@ export const RecordingSheets = (Base) =>
           // A day that does not open is left out.
         }
       }
-      if (this.sheet !== sheet) return;
+      // Other days were chosen meanwhile: these belong to a list no longer shown.
+      if (this.sheet !== sheet || this._disk.days !== disk.days) return;
       this._disk = { ...this._disk, next, loading: false, days_loaded: [...this._disk.days_loaded, ...loaded] };
       requestAnimationFrame(() => this._watchDiskEnd());
       this._takeDiskThumbnails(loaded, disk.source, sheet);
@@ -756,6 +775,86 @@ export const RecordingSheets = (Base) =>
       }
     }
 
+    // A whole day brought down at once, what the list shows of it (all, only videos or only pictures). One day at a
+    // time: another one, or another choice of the list, ends it.
+    _renderDayDownload(day, filter, items) {
+      if (!this._disk?.source?.download || items.length < 2) return nothing;
+      const key = `${day}|${filter}`;
+      const state = this._day?.key === key ? this._day.state : null;
+      const step = state?.step ?? "idle";
+      const [icon, text, label] = {
+        idle: ["mdi:download-multiple", this._t("day_download"), this._t("day_download_label", { count: items.length })],
+        loading: [null, `${state?.got}/${state?.total}`, this._t("day_download_stop", { got: state?.got, total: state?.total })],
+        ready: ["mdi:content-save-outline", this._t("day_download_save", { count: state?.waiting }), this._t("download_ready")],
+        done: ["mdi:check", this._t("day_download_done"), this._t("day_download_done")],
+        failed: ["mdi:alert-circle-outline", this._t("day_download_missing", { count: state?.missing }), this._t("download_failed")],
+      }[step];
+      return html`<button
+        class="sd-day-action day-download ${step}"
+        aria-label=${label}
+        title=${label}
+        data-day-download=${day}
+        data-day-download-step=${step}
+        ?disabled=${step === "done"}
+        @click=${() => {
+          if (step === "loading") this._stopDay();
+          else if (state) this._day.job.tap();
+          else if (items.length > ASK_OVER) this._dayAsk = { key, items };
+          else this._downloadDay(key, items);
+        }}
+      >
+        ${icon ? html`<ha-icon .icon=${icon}></ha-icon>` : html`<i class="spinner"></i>`}<span>${text}</span>${step === "loading"
+          ? html`<ha-icon icon="mdi:close"></ha-icon>`
+          : nothing}
+      </button>`;
+    }
+
+    _downloadDay(key, items) {
+      this._stopDay();
+      const { source } = this._disk;
+      const camera = this.sheet.name;
+      const mine = { key, state: null };
+      mine.job = new DayDownload({
+        items,
+        url: (item) => source.download({ id: item.id, start: item.start, end: item.end, photo: item.photo }),
+        name: (item) => clipFileName(camera, item.start, item.photo ? "jpg" : "mp4"),
+        changed: (state) => {
+          if (this._day !== mine) return;
+          mine.state = state;
+          this.requestUpdate();
+          if (state.step === "done") setTimeout(() => this._day === mine && this._stopDay(), 2500);
+        },
+      });
+      this._day = mine;
+      mine.job.start();
+    }
+
+    _stopDay() {
+      this._day?.job.stop();
+      this._day = null;
+      this._dayAsk = null;
+    }
+
+    _renderDayAsk() {
+      const asking = this._dayAsk;
+      if (!asking) return nothing;
+      const close = () => (this._dayAsk = null);
+      const photos = asking.items.filter((item) => item.photo).length;
+      return html`
+        <div class="siren-ask" data-day-ask role="alertdialog" aria-label=${this._t("day_ask_title")}>
+          <div class="siren-card day-ask">
+            <ha-icon icon="mdi:download-multiple"></ha-icon>
+            <strong>${this._t("day_ask_title")}</strong>
+            <p>${this._t("day_ask", { count: asking.items.length, photos, videos: asking.items.length - photos })}</p>
+            <div class="siren-actions">
+              <button data-day-ask-no @click=${close}>${this._t("cancel")}</button>
+              <button class="go" data-day-ask-yes @click=${() => this._downloadDay(asking.key, asking.items)}>${this._t("day_download")}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     async _removeFile(id) {
       await this.hass.callWS({ type: "media_source/local_source/remove", media_content_id: id });
     }
@@ -779,7 +878,9 @@ export const RecordingSheets = (Base) =>
         .filter(({ items }) => items.length);
       return html`
         ${this._renderHeader(`${this._t("disk_title")} · ${this.sheet.name ?? ""}`, true, false)}
-        ${both ? this._renderDiskFilter(filter) : nothing}
+        <div class="disk-tools">
+          ${both ? this._renderDiskFilter(filter) : nothing} ${disk?.all?.length ? this._renderDiskDays() : nothing}
+        </div>
         ${disk?.error ? html`<p class="sd-status error">${this._t("sd_error", { error: disk.error })}</p>` : nothing}
         ${disk?.days && !disk.days_loaded.length && !more && !disk.loading
           ? html`<p class="hint" data-disk-empty>${this._t("disk_empty")}</p>`
@@ -792,7 +893,7 @@ export const RecordingSheets = (Base) =>
               <section class="sd-day" data-disk-day=${day}>
                 <h3>
                   ${new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-                  <small>${items.length}</small>
+                  <small>${items.length}</small>${this._renderDayDownload(day, filter, items)}
                 </h3>
                 <div class="sd-grid">
                   ${items.map(
@@ -835,6 +936,49 @@ export const RecordingSheets = (Base) =>
         ${more || disk?.loading || !disk
           ? html`<p class="sd-status disk-more" data-disk-more>${this._t("sd_loading")}</p>`
           : nothing}
+        ${this._renderDayAsk()} ${this._renderDayRange()}
+      `;
+    }
+
+    // The days shown: all, or the chosen ones with a cross to see all again.
+    _renderDiskDays() {
+      const range = this._diskRange;
+      return html`<div class="disk-days ${range ? "on" : ""}">
+        <button data-disk-days aria-haspopup="dialog" @click=${() => (this._rangeOpen = true)}>
+          <ha-icon icon="mdi:calendar-range"></ha-icon>${range ? rangeLabel(this.hass.language, range) : this._t("range_all")}
+        </button>
+        ${range
+          ? html`<button class="clear" aria-label=${this._t("range_all")} data-disk-days-clear @click=${() => this._chooseDays(null)}>
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>`
+          : nothing}
+      </div>`;
+    }
+
+    _renderDayRange() {
+      if (!this._rangeOpen || !this._disk?.all) return nothing;
+      const close = () => (this._rangeOpen = false);
+      return html`
+        <div
+          class="siren-ask"
+          data-day-range
+          role="dialog"
+          aria-label=${this._t("range_title")}
+          @click=${(event) => event.target === event.currentTarget && close()}
+        >
+          <div class="siren-card day-range">
+            <header>
+              <strong>${this._t("range_title")}</strong>
+              <button aria-label=${this._t("close")} data-day-range-close @click=${close}><ha-icon icon="mdi:close"></ha-icon></button>
+            </header>
+            <home-dashboard-day-range
+              .hass=${this.hass}
+              .days=${this._disk.all}
+              .range=${this._diskRange}
+              @day-range=${(event) => this._chooseDays(event.detail.range)}
+            ></home-dashboard-day-range>
+          </div>
+        </div>
       `;
     }
 
@@ -846,6 +990,7 @@ export const RecordingSheets = (Base) =>
             aria-pressed=${kind === filter ? "true" : "false"}
             data-disk-filter-kind=${kind}
             @click=${() => {
+              if (kind !== filter) this._stopDay();
               this._diskFilter = kind;
               // Fewer shown, the end of the list may be in sight: the next days are read.
               requestAnimationFrame(() => this._watchDiskEnd());
@@ -1238,6 +1383,8 @@ export const RecordingSheets = (Base) =>
                     src=${this._clip.url}
                     playsinline
                     .muted=${this._muted ?? true}
+                    @loadedmetadata=${() => this._measureMedia()}
+                    @resize=${() => this._measureMedia()}
                     @timeupdate=${this._clipTime}
                     @ended=${this._clipEnded}
                     @play=${() => (this._clipPaused = false)}

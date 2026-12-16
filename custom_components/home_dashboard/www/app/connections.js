@@ -29,7 +29,7 @@ export function batteryIcon(level) {
 }
 
 /**
- * The battery of a camera in the corner of its picture, red when low, with the battery's temperature in brackets when
+ * The battery of a camera in the corner of its picture, red when low, its icon green while it charges, with the battery's temperature in brackets when
  * the camera reports it; the dot of an open stream, which takes the same corner, goes inside it.
  */
 export function batteryBadge(battery, streaming, language) {
@@ -37,10 +37,13 @@ export function batteryBadge(battery, streaming, language) {
   const temperature = battery.temperature
     ? `${String(battery.temperature.value).replace("-", "\u2212")} ${battery.temperature.unit}`
     : null;
-  const label = temperature
+  const level = temperature
     ? translate(language, "camera_battery_temperature", { level: battery.level, temperature })
     : translate(language, "camera_battery", { level: battery.level });
-  return html`<span class="camera-battery ${battery.low ? "low" : ""}" data-camera-battery=${battery.level} role="img" aria-label=${label} title=${label}>
+  const label = battery.charging ? `${level}, ${translate(language, "camera_battery_charging")}` : level;
+  // Green on the red of a low battery could not be read: one on its charger is being looked after already.
+  const look = battery.charging ? "charging" : battery.low ? "low" : "";
+  return html`<span class="camera-battery ${look}" data-camera-battery=${battery.level} role="img" aria-label=${label} title=${label}>
     ${streaming ? html`<i class="dot" data-stream-dot aria-label=${translate(language, "stream_open")}></i>` : nothing}
     <ha-icon .icon=${batteryIcon(battery.level)}></ha-icon>${battery.level} %${temperature ? html` <span data-battery-temperature>(${temperature})</span>` : nothing}
   </span>`;
@@ -93,6 +96,9 @@ export const streamDotStyles = css`
   }
   .camera-battery.low {
     background: rgba(255, 59, 48, 0.85);
+  }
+  .camera-battery.charging ha-icon {
+    color: #30d158;
   }
   .camera-battery .dot {
     width: 7px;

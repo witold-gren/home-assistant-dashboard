@@ -227,6 +227,10 @@ brackets appears when the device also has a temperature sensor of its battery (`
 `battery` in its entity id). It matters in winter: a lithium battery below about 0 °C does not charge, not even from
 a solar panel or a power bank.
 
+The battery icon turns green while the camera is charging, from a sensor of its device with
+`device_class: battery_charging`. A low battery on its charger is then not red. The sensor tells that the camera is
+getting power, not that the level grows: on a weak sun or in the frost it can be on while the percentage falls.
+
 ### Order and hiding
 
 | Goal | How |
@@ -435,6 +439,20 @@ its time (e.g. `ogrod-slup-2026-12-01-093700.mp4`), for anyone who sees the wind
 sheet (*Save video* puts it in Photos), a computer downloads it. When a phone no longer lets the sheet open after the
 wait for the file, the button turns blue: a tap saves it. A Frigate detection comes as one MP4 too, not the stream a
 phone plays.
+
+**One day or a span of days** is chosen with <b class="ui">All days</b> at the top of the list. It opens a calendar where
+the days with recordings are brighter and have a dot. A tap chooses one day, a tap on another day makes a span of the two,
+and the next tap begins again. The shortcuts are <b class="ui">Today</b>, <b class="ui">Yesterday</b>,
+<b class="ui">7 days</b> and <b class="ui">30 days</b>. The list changes on <b class="ui">Show</b>. The cross beside the
+chosen days brings all of them back, and so does closing the window. It works together with the choice of videos and
+pictures.
+
+**A whole day at once** comes down with <b class="ui">Download</b> beside the date: what the list shows (all, only
+videos or only pictures), asked about first when it is more than 10 files. The button counts, e.g. `7/15`; a tap on it
+stops. A phone or a tablet then opens one share sheet for all the files, and saving them there puts them in Photos. When
+the button turns blue (`Save 15`), tap it to open the sheet. A big day (over about 200 MB or 50 files, 10 in Chrome on
+Android) comes in parts, each with its own sheet. A computer saves the files one after another; the browser may ask once
+to allow several downloads. `Missing: 2` means files that did not come: a tap tries only those again.
 
 ### Recordings on the camera's card
 
@@ -1856,5 +1874,6 @@ differs from the version now; *Take back as a draft* makes it the draft, to look
 | After a restart of Home Assistant the status bar on the left of a tablet covers the page, whose right part is cut off or under the bar | The app loaded the page in the background (screen dark or another size) and iOS did not tell the dashboard the shape of the screen changed: the bar was drawn for a tablet on its side, the page beside it for a narrower screen. Since 1.3.0 the dashboard checks it again at every resize, turn and return of the screen and puts the room of the page right by itself (and hides the menu of Home Assistant again when it comes back); it writes a warning `Layout of a page put right` to the log of Home Assistant with what it saw. On an older version load the app afresh. |
 | On an iPad the top bar of Settings (e.g. the page of an add-on) is cut off at the top and Back cannot be tapped | The Home Assistant app has a page zoom other than 100% (Settings → Companion app → General → Page zoom). Zoomed out, e.g. to 85%, the iOS app shifts some pages of Settings up by the height of the status bar; it is a bug of the app, not of the dashboard. Set 100%, or go back with a swipe from the left edge of the screen, which opens the menu of Home Assistant. |
 | The X on a warning card (e.g. “Battery cameras”) runs down from under the finger and cannot be tapped | Fixed: the answer to a press replaced the shift that keeps the button in the middle of the card, so the pressed X jumped down by half its height. Now it shrinks where it is. On an older version tap quickly, without holding. |
+| Going through the recordings of a camera, the bar at the bottom and the icons drop and come back once the video loads | Fixed: the bar and the buttons keep to the edges of the picture, and a recording still loading has no size yet, so they went to the edge of the screen. Now they wait where the last picture had them. Reload the dashboard to get the fix. |
 
 The [FAQ in the README](../README.md#faq) has more, with exact messages.

@@ -500,7 +500,7 @@ export const cameraStyles = css`
   .sd-day h3 {
     display: flex;
     gap: 8px;
-    align-items: baseline;
+    align-items: center;
     margin: 0 0 8px;
     font-size: 16px;
     font-weight: 500;
@@ -597,10 +597,76 @@ export const cameraStyles = css`
     display: flex;
     gap: 4px;
     width: fit-content;
-    margin: 0 0 10px;
     padding: 3px;
     border-radius: 999px;
     background: rgba(127, 127, 127, 0.18);
+  }
+  /* What of the list, and which days: side by side, one under the other where there is no room. */
+  .disk-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 0 16px 10px;
+  }
+  .disk-days {
+    display: flex;
+    align-items: center;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.18);
+    --mdc-icon-size: 18px;
+  }
+  .disk-days.on {
+    background: var(--hd-accent);
+    color: var(--hd-accent-ink);
+  }
+  .disk-days button {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    white-space: nowrap;
+    color: inherit;
+    cursor: pointer;
+  }
+  .disk-days.on button:first-child {
+    padding-right: 4px;
+  }
+  .disk-days .clear {
+    padding: 0 12px 0 8px;
+  }
+  .siren-card.day-range {
+    display: block;
+    /* Aligns the children of a plain block too in newer browsers: they take the whole width here. */
+    justify-items: normal;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 48px);
+    overflow: auto;
+    padding: 16px;
+    --mdc-icon-size: 24px;
+  }
+  .siren-card.day-range > header {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: auto;
+    margin: 0 0 10px;
+    padding: 0;
+    background: none;
+  }
+  .siren-card.day-range > header button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+  }
+  .siren-card.day-range > header ha-icon {
+    color: #ffffff;
   }
   .disk-filter button {
     padding: 6px 14px;
@@ -694,6 +760,29 @@ export const cameraStyles = css`
     color: #ffffff;
     background: rgba(255, 255, 255, 0.14);
     --mdc-icon-size: 20px;
+  }
+  /* A whole day brought down: how many came, then blue for the tap that saves them, red for what did not come. */
+  .day-download {
+    border: 0;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .day-download ha-icon:last-child {
+    --mdc-icon-size: 16px;
+  }
+  .day-download.ready {
+    background: #2b6cb0;
+  }
+  .day-download.failed {
+    background: rgba(229, 56, 59, 0.85);
+  }
+  .siren-card.day-ask ha-icon {
+    color: #ffffff;
+  }
+  .siren-actions .go {
+    background: #2b6cb0;
   }
   .sd-day-action.done {
     color: #30d158;

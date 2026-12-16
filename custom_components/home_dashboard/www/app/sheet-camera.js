@@ -441,14 +441,24 @@ export const CameraSheets = (Base) =>
       this._zoomScale = Math.round(scale * 10) / 10;
     }
 
+    // The picture, the player or the recording inside the zoomed element.
+    _shownIn(element) {
+      if (element.localName === "video") return element;
+      if (!element.classList.contains("live-wrap")) return element.querySelector("img");
+      return this._videos().find((video) => video.videoWidth > 0) ?? element.querySelector(".poster");
+    }
+
+    // Whether the element waits for what it will show: a recording, a picture or a live view without a size yet.
+    _awaitsPicture(element) {
+      const shown = this._shownIn(element);
+      if (!shown) return element.classList.contains("live-wrap");
+      return !(shown.videoWidth || shown.naturalWidth);
+    }
+
     // Where the picture itself lies in the zoomed element, in its own pixels: a live view or a recording is shown
     // smaller than its element (bands on the sides or at the top), the stored picture fills its own.
     _zoomContent(element, box) {
-      const shown = element.classList.contains("live-wrap")
-        ? (this._videos().find((video) => video.videoWidth > 0) ?? element.querySelector(".poster"))
-        : element.localName === "video"
-          ? element
-          : element.querySelector("img");
+      const shown = this._shownIn(element);
       if (!shown) return null;
       const rect = shown.getBoundingClientRect();
       let { left, top, width, height } = rect;

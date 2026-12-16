@@ -840,11 +840,14 @@ const isBatteryTemperatureSensor = (hass, id) =>
   hass.states[id]?.attributes?.device_class === "temperature" &&
   /battery|bateri/i.test(id);
 
+const isChargingSensor = (hass, id) =>
+  domainOf(id) === "binary_sensor" && hass.states[id]?.attributes?.device_class === "battery_charging";
+
 /**
  * The battery of a camera, `{ level, low }`, from a battery sensor of its device, or of the device of the camera
  * that plays its picture live or stands for it in another integration; null for a camera without one. A device that
  * also reports the battery's temperature adds `temperature: { value, unit }` (a battery below freezing does not
- * charge, so the window shows it beside the level).
+ * charge, so the window shows it beside the level); one that says it is charging now adds `charging: true`.
  */
 export function cameraBattery(hass, entityId, config) {
   const devices = [entityId, config?.cameras?.live?.[entityId], config?.cameras?.controls?.[entityId]]
@@ -863,6 +866,7 @@ export function cameraBattery(hass, entityId, config) {
         value: Math.round(degrees),
         unit: hass.states[thermometer].attributes.unit_of_measurement ?? "°C",
       };
+    if (ids.some((id) => isChargingSensor(hass, id) && hass.states[id].state === "on")) battery.charging = true;
     return battery;
   }
   return null;

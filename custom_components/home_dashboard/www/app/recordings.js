@@ -61,7 +61,7 @@ export function localDay(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function dateOf(day) {
+export function dateOf(day) {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(year, month - 1, date);
 }
@@ -270,6 +270,12 @@ export async function saveClip(blob, name, view = globalThis) {
       throw error;
     }
   }
+  downloadBlob(file, name, view);
+  return "downloaded";
+}
+
+/** A file the browser downloads. */
+export function downloadBlob(file, name, view = globalThis) {
   const href = view.URL.createObjectURL(file);
   const link = view.document.createElement("a");
   link.href = href;
@@ -278,7 +284,6 @@ export async function saveClip(blob, name, view = globalThis) {
   link.click();
   link.remove();
   setTimeout(() => view.URL.revokeObjectURL(href), 60_000);
-  return "downloaded";
 }
 
 /** The recordings of a camera window: Frigate's, or the recorded live views; null when there are none. */
@@ -1252,8 +1257,11 @@ export class HomeDashboardTimeline extends LitElement {
         font-weight: 500;
         font-variant-numeric: tabular-nums;
       }
+      /* As high as the zoom button, which takes its place over a recording, so the line never changes its height. */
       .time small {
+        margin-top: 2px;
         font-size: 12px;
+        line-height: 22px;
         color: rgba(255, 255, 255, 0.6);
       }
       /* The line under the time keeps its room when there is nothing to say, so the window never jumps. */

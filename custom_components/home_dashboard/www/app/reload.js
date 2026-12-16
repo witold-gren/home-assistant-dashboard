@@ -20,6 +20,8 @@ export const APP_FILES = [
   "clip-thumbs.js",
   "connections.js",
   "controls.js",
+  "day-download.js",
+  "day-range.js",
   "departures.js",
   "energy.js",
   "escape.js",

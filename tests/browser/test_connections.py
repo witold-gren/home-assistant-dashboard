@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from .test_recorded_live import LONG_AGO, SETUP, YESTERDAY
 from .test_shortcuts import mount_admin
 
@@ -206,6 +208,50 @@ def test_an_unknown_battery_temperature_leaves_only_the_level(tablet):
     badge.wait_for()
     assert badge.inner_text().strip() == "76 %"
     assert badge.locator("[data-battery-temperature]").count() == 0
+
+
+CHARGING = """(state) => {
+    const snapshot = window.dashboard.snapshot;
+    snapshot.entities['binary_sensor.slup_charging'] = { entity_id: 'binary_sensor.slup_charging', device_id: 'slup', platform: 'eufy_sdk', hidden: false };
+    snapshot.states['binary_sensor.slup_charging'] = { entity_id: 'binary_sensor.slup_charging', state, attributes: { device_class: 'battery_charging' } };
+}"""
+GREEN = "rgb(48, 209, 88)"
+ICON_COLOUR = "(badge) => getComputedStyle(badge.querySelector('ha-icon')).color"
+
+
+@pytest.mark.parametrize("level", ["64", "12"])
+def test_the_icon_is_green_while_the_camera_charges(tablet, level: str):
+    tablet.evaluate(CHARGING, "on")
+    with_battery(tablet, level, temperature="6")
+    tablet.evaluate(
+        f"{CHROME}.open({{ type: 'sheet', sheet: {{ kind: 'camera', entityId: 'image.slup_last_screen' }} }})"
+    )
+    badge = tablet.locator(f"{SHEET} .stage > [data-camera-battery='{level}']")
+    badge.wait_for()
+    assert badge.evaluate(ICON_COLOUR) == GREEN
+    assert badge.get_attribute("aria-label") == f"Bateria {level} %, temperatura 6 °C, ładuje się"
+    # green on red could not be read, so a low battery on its charger is not red
+    assert "low" not in badge.get_attribute("class")
+    # taken off the charger the open window follows
+    tablet.evaluate(f"""() => {{ const chrome = {CHROME}; const id = 'binary_sensor.slup_charging';
+        chrome.hass = {{ ...chrome.hass, states: {{ ...chrome.hass.states,
+            [id]: {{ ...chrome.hass.states[id], state: 'off' }} }} }}; }}""")
+    tablet.locator(f"{SHEET} .stage > [data-camera-battery]:not(.charging)").wait_for()
+    assert badge.evaluate(ICON_COLOUR) != GREEN
+    assert ("low" in badge.get_attribute("class")) == (level == "12")
+
+
+@pytest.mark.parametrize("state", ["off", "unavailable", "unknown"])
+def test_a_camera_not_known_to_charge_has_a_plain_icon(tablet, state: str):
+    tablet.evaluate(CHARGING, state)
+    with_battery(tablet, "64")
+    tablet.evaluate(
+        f"{CHROME}.open({{ type: 'sheet', sheet: {{ kind: 'camera', entityId: 'image.slup_last_screen' }} }})"
+    )
+    badge = tablet.locator(f"{SHEET} .stage > [data-camera-battery='64']")
+    badge.wait_for()
+    assert badge.evaluate(ICON_COLOUR) != GREEN
+    assert badge.get_attribute("aria-label") == "Bateria 64 %"
 
 
 def test_only_a_battery_thermometer_counts_not_one_of_the_room(phone):

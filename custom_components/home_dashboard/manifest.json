@@ -2,6 +2,7 @@
   "domain": "home_dashboard",
   "name": "Home Dashboard",
   "after_dependencies": [
+    "ffmpeg",
     "lovelace",
     "recorder"
   ],
@@ -20,5 +21,5 @@
   "issue_tracker": "https://github.com/witold-gren/home-assistant-dashboard/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.12.0"
+  "version": "1.13.0"
 }

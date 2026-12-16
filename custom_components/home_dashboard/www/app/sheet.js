@@ -45,6 +45,10 @@ export function pinDone(state, expect) {
   return Number.isFinite(a) && Number.isFinite(b) && String(expect).trim() !== "" ? a === b : String(state) === String(expect);
 }
 
+// Where the edges of the picture lay when it was last seen whole, for each camera and for the last one shown ("last",
+// for a camera not opened yet), with the size of the screen they were measured on.
+const mediaEdges = new Map();
+
 // The methods of each kind of window live in their own module, mixed into this one element.
 const SheetParts = [EntitySheets, CameraSheets, RecordingSheets, SettingsSheets, LookSheets, BlockSheets, MediaSheets, StatusSheets, CalendarSheets];
 
@@ -97,6 +101,10 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     _rooms: { state: true },
     _calendar: { state: true },
     _deleting: { state: true },
+    _day: { state: true },
+    _diskRange: { state: true },
+    _rangeOpen: { state: true },
+    _dayAsk: { state: true },
     // A recording of the card at a big size (its file), and the address of the copy on the disk playing in it.
     _sdView: { state: true },
     _sdViewPlay: { state: true },
@@ -212,6 +220,10 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
       this._rooms = { selected: [], repeats: 1 };
       this._calendar = null;
       this._deleting = null;
+      this._stopDay();
+      this._rangeOpen = false;
+      // The chosen days last until the window closes.
+      if (!this.sheet) this._diskRange = null;
       this._sdView = null;
       this._sdViewPlay = null;
       if (this.sheet?.kind === "sd") this._startSd();
@@ -288,6 +300,16 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     const element = this.renderRoot.querySelector(".stage > .picture, .stage > .live-wrap, .stage > video.clip");
     if (!stage || !element || this._zoomScale > 1) return;
     const stageBox = stage.getBoundingClientRect();
+    const screen = `${Math.round(stageBox.width)}x${Math.round(stageBox.height)}`;
+    const waiting = this._awaitsPicture(element);
+    // A recording on its way has no size, and its empty box is the whole screen: the line of time and the buttons
+    // dropped to the screen's edge and came back with every recording passed. They wait where the last picture had
+    // them, until the screen itself changes.
+    const kept = waiting && (mediaEdges.get(this.sheet?.entityId) ?? mediaEdges.get("last"));
+    if (kept?.screen === screen) {
+      this._placeMedia(body, kept.edges);
+      return;
+    }
     const box = element.getBoundingClientRect();
     const content = this._zoomContent(element, box);
     let left = content ? box.left + content.left : box.left;
@@ -298,17 +320,24 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     if (right - left < MEDIA_MIN_PX) {
       [left, right, top, bottom] = [stageBox.left, stageBox.right, stageBox.top, stageBox.bottom];
     }
-    // On the whole window, so the header, both columns, the ring and the button of the line of time keep to the
-    // picture.
+    const edges = {
+      left: left - stageBox.left,
+      right: stageBox.right - right,
+      top: top - stageBox.top,
+      bottom: stageBox.bottom - bottom,
+    };
+    if (!waiting) for (const key of [this.sheet?.entityId, "last"]) mediaEdges.set(key, { screen, edges });
+    this._placeMedia(body, edges);
+  }
+
+  // On the whole window, so the header, both columns, the ring and the button of the line of time keep to the picture.
+  _placeMedia(body, edges) {
     const panel = body.closest(".panel") ?? body;
     const set = (name, value) => {
       const px = `${Math.max(0, Math.round(value))}px`;
       if (panel.style.getPropertyValue(name) !== px) panel.style.setProperty(name, px);
     };
-    set("--media-left", left - stageBox.left);
-    set("--media-right", stageBox.right - right);
-    set("--media-top", top - stageBox.top);
-    set("--media-bottom", stageBox.bottom - bottom);
+    for (const [side, value] of Object.entries(edges)) set(`--media-${side}`, value);
   }
 
   // A card beside a panel's parts (a vacuum's map) grows with its width, and a map as wide as the column can run past
@@ -428,6 +457,8 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
       ["_pending", null],
       ["_sirenAsk", false],
       ["_deleting", null],
+      ["_dayAsk", null],
+      ["_rangeOpen", false],
       ["_sdView", null],
       ["_quickMenu", null],
       ["_volumeOpen", false],
