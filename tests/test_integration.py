@@ -74,6 +74,8 @@ async def test_chosen_colours_are_saved_and_shown_again(hass: HomeAssistant, ent
     result = await hass.config_entries.options.async_configure(result["flow_id"], chosen)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == chosen
+    # The activity panel is set up again with them: not while the test ends.
+    await hass.async_block_till_done()
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["data_schema"]({}) == chosen
 

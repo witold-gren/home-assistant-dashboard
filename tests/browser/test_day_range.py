@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .conftest import ROOT
 from .test_disk_recordings import SHEET, open_camera
 from .test_recorded_live import FOLDER, LONG_AGO, TODAY, YESTERDAY
 from .test_shortcuts import mount_admin
@@ -194,3 +195,17 @@ def test_weeks_months_and_labels(phone):
     assert result["span"].replace(" ", "").replace(" ", "").replace("–", "-") == "12-15gru"
     assert "2025" in result["year"]
     assert (result["all"], result["out"]) == (True, False)
+
+
+def test_the_calendar_comes_with_the_main_file_of_a_version_before(browser, base_url):
+    """The cache of Home Assistant can give an old main.js with the new list: the window was empty then."""
+    page = browser.new_page(viewport={"width": 1180, "height": 820})
+    main = (ROOT / "custom_components/home_dashboard/www/app/main.js").read_text("utf-8")
+    old = "\n".join(line for line in main.splitlines() if "DayRange" not in line)
+    page.route("**/app/main.js*", lambda route: route.fulfill(body=old, content_type="text/javascript"))
+    page.goto(f"{base_url}/tests/js/harness.html")
+    page.wait_for_function("window.dashboardReady === true")
+    open_list(page)
+    page.locator(CHIP).click()
+    page.wait_for_selector(f"{RANGE} [data-range-day='{TODAY.isoformat()}']")
+    page.close()

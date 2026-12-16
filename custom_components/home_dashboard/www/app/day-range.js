@@ -269,3 +269,8 @@ export class HomeDashboardDayRange extends LitElement {
     `,
   ];
 }
+
+// Defined here and not in main.js: after an update the cache of Home Assistant can give the new list of recordings with
+// the main.js of before, which would not know this element and leave the window empty.
+const TAG = "home-dashboard-day-range";
+if (!window.customElements.get(TAG)) window.customElements.define(TAG, HomeDashboardDayRange);
