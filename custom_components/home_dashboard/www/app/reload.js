@@ -30,6 +30,7 @@ export const APP_FILES = [
   "host.js",
   "i18n.js",
   "icon-picker.js",
+  "live-health.js",
   "media.js",
   "message.js",
   "intercom.js",

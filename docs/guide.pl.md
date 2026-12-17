@@ -615,6 +615,10 @@ Tak działają eufy-sdk i Neolink.
   Przejście z podglądu na żywo do nagrania kończy połączenie z kamerą, więc kamera na baterię nie traci energii.
   Każda kamera ma ten sam układ: kamera bez nagrań ma wyszarzone dni i pustą linię, a podgląd na żywo włącza
   <b class="ui">NA ŻYWO</b> albo odtwarzanie na linii.
+- <b class="ui">Odśwież podgląd</b>: mały okrągły przycisk na obrazie, gdy działa podgląd na żywo. Czyści wszystko, co aplikacja
+  trzyma w pamięci, tak jak jej zamknięcie i otwarcie, i sam wraca do tej samej kamery z podglądem na żywo. Gdy obraz
+  nie ruszy albo stanie na 20 sekund, pokazuje się na środku większy przycisk, a w logu Home Assistant zostaje wpis
+  z tym, co widział odtwarzacz.
 - <b class="ui">Dźwięk</b>: przycisk z głośnikiem obok trybika włącza i wyłącza dźwięk podglądu i nagrania. Przytrzymanie go
   pokazuje suwak głośności. Na iPhonie i iPadzie głośność ustawia się przyciskami urządzenia, więc tam przycisk
   tylko włącza i wyłącza dźwięk.
@@ -1864,6 +1868,7 @@ się od obecnej; *Przywróć jako szkic* robi z niej szkic do obejrzenia i opubl
 | Brakuje pokoju | Obszar musi mieć przynajmniej jedną rzecz do pokazania. |
 | Nie mogę edytować | Edycja wymaga konta administratora. |
 | Nowe urządzenie nie pojawia się w pokoju | Pokój jest w `layout`: dodaj je przez <b class="ui">Dodaj kafelek</b>. |
+| Po kilku obejrzanych kamerach lub nagraniach podgląd na żywo nie rusza („Obraz się nie rusza”) | Naciśnij <b class="ui">Odśwież podgląd</b> na obrazie. Jeśli nie pomaga, kamera może być poza siecią. W logu Home Assistant wpis `A device of … reports` z `live_view` mówi, co widział odtwarzacz: brak bajtów (`bytes`) to problem połączenia, a bajty bez klatek (`decoded`) to problem urządzenia. |
 | Mówienie przez kamerę nic nie robi, mikrofon jest przekreślony | Mówienie wymaga HTTPS: otwórz Home Assistant przez `https://` (w aplikacji: Ustawienia → Aplikacja towarzysząca → Serwery → adres wewnętrzny), potem włącz podgląd na żywo. |
 | Tablet przestał pokazywać swój wariant | Ponowne zalogowanie zostawia urządzenie; wyczyszczenie danych aplikacji (albo jej przeinstalowanie) robi z niego nowe: w edytorze *Warianty* → *Kto widzi* wybierz mu wariant jeszcze raz (pojawi się, gdy otworzy dashboard), a stary wpis *Zapomnij* w *Urządzeniach*. |
 | Po restarcie Home Assistant z paska stanu znikają dzisiejsze wydarzenia | Naprawione: dashboard czyta je ponownie, gdy Home Assistant wróci, i co 15 s, dopóki kalendarz się uruchamia. Jeśli nadal ich brak, sprawdź, czy kalendarz działa w Home Assistant (Kalendarz w panelu bocznym). |

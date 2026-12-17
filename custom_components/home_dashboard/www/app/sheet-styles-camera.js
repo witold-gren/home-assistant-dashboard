@@ -43,6 +43,57 @@ export const cameraStyles = css`
     left: 8px;
     z-index: 1;
   }
+  /* Opens the page afresh at this camera: small in the corner all the time, large in the middle once the picture stands. */
+  .live-reset {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.45);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    --mdc-icon-size: 22px;
+  }
+  .live-stalled {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 3;
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 16px 20px;
+    border-radius: 20px;
+    color: #ffffff;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.72);
+    transform: translate(-50%, -50%);
+  }
+  .live-stalled button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 22px;
+    color: #1c1c1e;
+    font-weight: 600;
+    background: #ffffff;
+    --mdc-icon-size: 20px;
+  }
+  .live-reset:disabled,
+  .live-stalled button:disabled {
+    opacity: 0.5;
+  }
   .ptz-overlay {
     position: absolute;
     top: 50%;
@@ -1659,6 +1710,15 @@ export const cameraStyles = css`
     }
     .line-button {
       right: max(16px, env(safe-area-inset-right), calc(var(--media-right, 0px) + 12px));
+    }
+    /* The quick buttons have the bottom left corner here: this one stands in the top left of the picture, under the
+       header. */
+    .camera-body .live-reset {
+      top: max(76px, calc(var(--media-top, 0px) + 12px));
+      bottom: auto;
+      left: max(16px, env(safe-area-inset-left), calc(var(--media-left, 0px) + 12px));
+      width: 48px;
+      height: 48px;
     }
     /* On its side the recordings button stands beside the button of the line of time, to its left; the one in
        the row of quick buttons, which stands in the left column here, is left out. */

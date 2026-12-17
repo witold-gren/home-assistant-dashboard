@@ -93,6 +93,8 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     _talking: { state: true },
     _talkBusy: { state: true },
     _talkProblem: { state: true },
+    _liveStalled: { state: true },
+    _liveResetting: { state: true },
     _daysOpen: { state: true },
     _lineOpen: { state: true },
     _camerasOpen: { state: true },
@@ -151,6 +153,9 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
     this._stopTalk();
     this._stopLive();
     this._stopWallLive();
+    this._clip = null;
+    this._sdViewPlay = null;
+    this._releaseGoneVideos();
     // A window gone takes its sound with it: each mixer keeps an audio thread running, and a browser allows few.
     this._soundMixer?.close();
     this._soundMixer = null;
@@ -389,6 +394,7 @@ export class HomeDashboardSheet extends SheetParts.reduceRight((base, part) => p
 
   updated(changed) {
     syncRanges(this.renderRoot);
+    this._releaseGoneVideos();
     this._syncCalendar?.();
     // The big camera of all cameras: the one just drawn plays, and only it.
     this._syncWallLive();

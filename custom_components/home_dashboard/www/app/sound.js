@@ -45,8 +45,9 @@ export function createSoundMixer(AudioContextImpl = globalThis.AudioContext ?? g
     const known = routes.get(video);
     if (kind === "element") {
       if (!known) {
-        context.createMediaElementSource(video).connect(gain);
-        routes.set(video, { kind });
+        const source = context.createMediaElementSource(video);
+        source.connect(gain);
+        routes.set(video, { kind, source });
       }
       return "element";
     }
@@ -95,6 +96,12 @@ export function createSoundMixer(AudioContextImpl = globalThis.AudioContext ?? g
     /** Let the sound out: a browser starts audio only from a tap, so call this from one. */
     resume() {
       if (ready() && context.state === "suspended") context.resume().catch(() => {});
+    },
+
+    /** Let go of a video that leaves the page: a source kept in the sound would keep its stream and decoder too. */
+    forget(video) {
+      routes.get(video)?.source?.disconnect();
+      routes.delete(video);
     },
 
     close() {

@@ -1374,7 +1374,8 @@ export const RecordingSheets = (Base) =>
                     : html`<img class="poster" data-live-poster src=${this.hass.hassUrl(shown.picture)} alt="" />
                         <span class="waking" data-live-waking role="progressbar" aria-label=${this._t("live_waking")}></span>`}
                   <div class="live" data-live></div>
-                </div>`
+                </div>
+                ${this._renderLiveReset(cameraId)}`
               : this._clip
                 ? html`<video
                     class="clip"

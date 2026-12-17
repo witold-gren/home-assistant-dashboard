@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.0 (2026-12-17)
+
+- **A way out of a live view that does not come**: a button on the picture clears everything the app holds, as closing
+  and opening it does, and comes back to the same camera live. A picture that stands still for 20 seconds shows it large
+  in the middle, and the log of Home Assistant keeps what the player saw.
+- **Recordings and live views are let go as soon as they leave the window**: their videos stayed in memory until the
+  browser cleaned up, also held by the sound once it had been turned on. An iPad has few video decoders. A live view
+  stopped and started again at once no longer leaves a second player running unseen.
+
 ## 1.13.1 (2026-12-17)
 
 - **The question before downloading a whole day and the calendar of days stay in the middle of the screen**: in a list

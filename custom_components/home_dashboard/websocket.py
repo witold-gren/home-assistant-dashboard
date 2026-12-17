@@ -70,7 +70,7 @@ def websocket_subscribe_settings(
 def websocket_layout_report(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """A tablet whose page went under its status bar says what it saw, so the cause shows in the log."""
+    """A device says what it saw: its page went under the status bar, or its live view stood still."""
     user = connection.user.name if connection.user else None
-    _LOGGER.warning("Layout of a page put right on a device of %s: %s", user, msg["report"])
+    _LOGGER.warning("A device of %s reports: %s", user, msg["report"])
     connection.send_result(msg["id"])

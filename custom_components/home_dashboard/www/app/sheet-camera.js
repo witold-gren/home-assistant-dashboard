@@ -3,6 +3,16 @@
 import { html, nothing } from "../vendor/lit-all.min.js";
 import { translate } from "./i18n.js";
 import { createRecorder } from "./intercom.js";
+import {
+  countPlayed,
+  createStall,
+  LIVE_STALL_TICK_MS,
+  liveAddress,
+  liveReport,
+  pictureCount,
+  releaseVideo,
+  sendReport,
+} from "./live-health.js";
 import { effectiveArea, intercomAreas, intercomReady, liveCameraFor, scaledPicture, TILE_PICTURE } from "./model.js";
 import { grabFrame, localDay, recordingSource, takeSnapshot } from "./recordings.js";
 import {
@@ -41,6 +51,8 @@ export const CameraSheets = (Base) =>
         tap_action: { action: "none" },
       });
       if (!this._live) return;
+      countPlayed("live");
+      this._watchStall(cameraId);
       this._engaged(true);
       this._liveTimer = setTimeout(() => this._stopLive(), liveLimitMs(this.config));
       this._hearLive();
@@ -69,16 +81,106 @@ export const CameraSheets = (Base) =>
 
     async _mountLive(config) {
       this._live = true;
+      // Stopped and started again while the card is on its way: only the last start gets a player, or the first one
+      // would play on unseen.
+      const turn = (this._liveTurn = {});
       await this.updateComplete;
       const helpers = await window.loadCardHelpers?.();
       const card = helpers?.createCardElement(config);
-      if (!card || !this._live) return;
+      if (!card || !this._live || this._liveTurn !== turn) return;
       card.hass = this.hass;
       this._liveCard = card;
       this.renderRoot.querySelector("[data-live]")?.appendChild(card);
       // The player of Home Assistant makes its video later and mutes it itself, so the sound is set on it again.
       this._soundTicker = setInterval(() => this._applySound(), 1000);
       this._watchLive();
+    }
+
+    // A picture that does not come, or stands still, gets a button over it that opens the page afresh at this camera.
+    _watchStall(cameraId) {
+      clearInterval(this._stallWatch);
+      this._liveStalled = false;
+      this._liveSince = Date.now();
+      const stands = createStall();
+      let told = false;
+      this._stallWatch = setInterval(() => {
+        this._liveStalled = stands(pictureCount(this._videos()));
+        if (!this._liveStalled || told) return;
+        told = true;
+        this._tellLive("stalled", cameraId);
+      }, LIVE_STALL_TICK_MS);
+    }
+
+    async _tellLive(reason, entityId) {
+      const report = await liveReport({
+        reason,
+        entityId,
+        videos: this._videos(),
+        player: this._inStage("ha-web-rtc-player")[0],
+        error: this._inStage("ha-alert")[0]?.textContent.trim() || undefined,
+        shown: this._liveShown,
+        seconds: this._liveSince ? Math.round((Date.now() - this._liveSince) / 1000) : null,
+      });
+      await sendReport(this.hass, report);
+    }
+
+    // The way out of a live view that does not come: everything the page holds goes with it, as when the app is
+    // closed and opened, and it opens again at this camera with its live view.
+    async _resetLive(cameraId) {
+      if (this._liveResetting) return;
+      this._liveResetting = true;
+      await Promise.race([this._tellLive("reset", cameraId), new Promise((resolve) => setTimeout(resolve, LIVE_STALL_TICK_MS))]);
+      this._stopLive();
+      this._soundMixer?.close();
+      this._soundMixer = null;
+      this._openAfresh(liveAddress(cameraId));
+    }
+
+    _openAfresh(address) {
+      window.location.replace(address);
+    }
+
+    _renderLiveReset(cameraId) {
+      if (!this._live || !cameraId) return nothing;
+      const press = (event) => {
+        event.stopPropagation();
+        this._resetLive(cameraId);
+      };
+      const label = this._t("live_reset");
+      return html`<button
+          class="live-reset"
+          aria-label=${label}
+          title=${label}
+          data-live-reset
+          ?disabled=${this._liveResetting}
+          @click=${press}
+        >
+          <ha-icon icon="mdi:refresh"></ha-icon>
+        </button>
+        ${this._liveStalled
+          ? html`<div class="live-stalled" role="status" data-live-stalled>
+              <span>${this._t("live_stalled")}</span>
+              <button data-live-stalled-reset ?disabled=${this._liveResetting} @click=${press}>
+                <ha-icon icon="mdi:refresh"></ha-icon>${label}
+              </button>
+            </div>`
+          : nothing}`;
+    }
+
+    // Recordings leave the page when their window, the live view or the picture takes their place: their videos are
+    // let go at once (live-health.js), not whenever the browser cleans up.
+    _releaseGoneVideos() {
+      this._fileVideos ??= new Set();
+      for (const video of this.renderRoot.querySelectorAll("video[data-clip], video[data-sd-view-video]")) {
+        if (!this._fileVideos.has(video)) countPlayed("clips");
+        this._fileVideos.add(video);
+      }
+      for (const video of this._fileVideos) {
+        if (video.isConnected) continue;
+        this._fileVideos.delete(video);
+        this._soundMixer?.forget(video);
+        releaseVideo(video);
+      }
     }
 
     // The last picture stays over the player until its video moves, so waking a camera never shows a black box.
@@ -130,11 +232,20 @@ export const CameraSheets = (Base) =>
       clearInterval(this._soundTicker);
       clearInterval(this._liveWatch);
       clearInterval(this._hearWatch);
+      clearInterval(this._stallWatch);
+      this._liveStalled = false;
+      this._liveTurn = null;
       this._liveShown = false;
       this._heard = false;
       // Turning is for the live view: it goes away with it.
       this._ptzOpen = false;
+      const videos = this._liveCard ? this._videos() : [];
       this._liveCard?.remove();
+      // The player of Home Assistant closes its connection as it leaves; the video and its sound go right after it.
+      for (const video of videos) {
+        this._soundMixer?.forget(video);
+        releaseVideo(video);
+      }
       this._liveCard = undefined;
       this._live = false;
     }

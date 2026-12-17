@@ -612,6 +612,10 @@ The integration answers with JSON `{"ok": true}` or `{"ok": false, "error": "bus
   Going from the live view to a recording ends the connection to the camera, so a camera on a battery saves its
   energy. Every camera has the same layout: a camera without recordings has greyed days and an empty line, and the
   live view starts with <b class="ui">LIVE</b> or with play on the line.
+- <b class="ui">Refresh the live view</b>: a small round button on the picture while the live view is on. It clears
+  everything the app holds, as closing and opening it does, and comes back by itself to the same camera with its live
+  view. When the picture does not come or stands still for 20 seconds, a larger button shows in the middle, and the log
+  of Home Assistant keeps what the player saw.
 - <b class="ui">Sound</b>: the speaker button next to the gear turns the sound of the live view and of recordings on and off.
   Holding it shows a volume slider. On iPhone and iPad the volume is set with the buttons of the device, so there the
   button only turns the sound on and off.
@@ -1867,6 +1871,7 @@ differs from the version now; *Take back as a draft* makes it the draft, to look
 | A room is missing | The area needs at least one thing to show. |
 | I cannot edit | Editing needs an administrator account. |
 | A new device does not appear in a room | The room is in `layout`: add it with <b class="ui">Add a tile</b>. |
+| After a few cameras or recordings the live view does not start (“The picture is not moving”) | Press <b class="ui">Refresh the live view</b> on the picture. If that does not help, the camera may be off the network. In the log of Home Assistant the entry `A device of … reports` with `live_view` says what the player saw: no `bytes` is a problem of the connection, bytes without `decoded` pictures one of the device. |
 | Talking through the camera does nothing, the microphone is crossed out | Talking needs HTTPS: open Home Assistant over `https://` (in the app: Settings → Companion app → Servers → internal URL), then start the live view. |
 | A tablet no longer shows its variant | Signing in again keeps the device; clearing the app's data (or reinstalling it) makes it a new one: in the editor, *Variants* → *Who sees it*, choose the variant for it again (it appears once it has opened the dashboard), and *Forget* the old one under *Devices*. |
 | After a restart of Home Assistant today's events are missing from the status bar | Fixed: the dashboard reads them again once Home Assistant is back, and every 15 s while a calendar is still starting. If they stay missing, check that the calendar works in Home Assistant (Calendar in the sidebar). |
