@@ -11,9 +11,17 @@ from .activity import async_setup_activity, async_unload_activity
 from .backups import async_setup_backups, async_unload_backups
 from .camera_window import async_setup_camera_window, async_unload_camera_window
 from .clip_thumbs import async_setup_clip_thumbs
-from .const import CONF_EDITOR_IN_SIDEBAR, DEFAULT_EDITOR_IN_SIDEBAR, SIGNAL_SETTINGS_UPDATED
+from .const import (
+    CONF_EDITOR_IN_SIDEBAR,
+    CONF_NOTIFICATION_WINDOW,
+    DEFAULT_EDITOR_IN_SIDEBAR,
+    DEFAULT_NOTIFICATION_WINDOW,
+    DOMAIN,
+    SIGNAL_SETTINGS_UPDATED,
+)
 from .editor import async_setup_editor, async_unload_editor
 from .frontend import async_register_frontend, async_unregister_frontend
+from .notification_window import async_setup_notification_texts, async_setup_notification_window
 from .snapshot import async_setup_snapshot
 from .websocket import websocket_layout_report, websocket_subscribe_settings
 
@@ -29,6 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_setup_activity(hass)
     await async_setup_backups(hass)
     await async_setup_editor(hass, _in_sidebar(entry))
+    await _async_setup_notifications(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
@@ -40,7 +49,23 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_unload_camera_window(hass)
     async_unload_activity(hass)
     await async_unload_backups(hass)
+    _unload_notifications(hass)
     return True
+
+
+DATA_NOTIFICATION_UNDO = f"{DOMAIN}_notification_undo"
+
+
+async def _async_setup_notifications(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """A tap on a notification opens its text, unless turned off in the options."""
+    texts = await async_setup_notification_texts(hass)
+    if entry.options.get(CONF_NOTIFICATION_WINDOW, DEFAULT_NOTIFICATION_WINDOW):
+        hass.data[DATA_NOTIFICATION_UNDO] = async_setup_notification_window(hass, texts)
+
+
+def _unload_notifications(hass: HomeAssistant) -> None:
+    if undo := hass.data.pop(DATA_NOTIFICATION_UNDO, None):
+        undo()
 
 
 def _in_sidebar(entry: ConfigEntry) -> bool:
@@ -55,3 +80,5 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
     # The activity panel goes in or out of the sidebar too.
     async_unload_activity(hass)
     await async_setup_activity(hass)
+    _unload_notifications(hass)
+    await _async_setup_notifications(hass, entry)

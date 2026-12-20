@@ -29,7 +29,7 @@ CARD = """(arg) => {
             if (message.type === "neolink/sd_recordings") {
                 asked.push(message);
                 if (message.refresh && window.holdRefresh) return new Promise(() => {});
-                return { updated: "2026-11-11T10:00:00", refreshing: !message.refresh && false, error: null, recordings: window.cardClips };
+                return { updated: "2026-11-11T10:00:00", refreshing: Boolean(window.cardRefreshing), error: null, recordings: window.cardClips };
             }
             if (message.type === "neolink/sd_download") {
                 asked.push(message);
@@ -95,6 +95,13 @@ def test_the_recordings_stand_by_day_newest_first_and_the_card_is_asked_once(pho
     assert [message["refresh"] for message in lists[:2]] == [False, True]
     assert all(message["entity_id"] == "camera.slup" for message in lists)
     assert "Lista z" in phone.locator(f"{SHEET} [data-sd-status]").inner_text()
+
+
+def test_while_the_camera_is_asked_the_list_says_it_loads(phone):
+    open_card(phone)
+    phone.evaluate("() => { window.cardRefreshing = true; }")
+    open_sd(phone)
+    assert phone.locator(f"{SHEET} [data-sd-status]").inner_text().strip() == "Wczytuję dane z karty…"
 
 
 def test_a_tap_brings_a_recording_down_and_it_shows_as_coming(phone):

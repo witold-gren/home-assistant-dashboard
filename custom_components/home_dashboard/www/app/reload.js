@@ -37,6 +37,7 @@ export const APP_FILES = [
   "main.js",
   "model.js",
   "news.js",
+  "notification-window.js",
   "notifications.js",
   "overview.js",
   "page.js",

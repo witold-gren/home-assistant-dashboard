@@ -19,4 +19,7 @@ CONF_ACTIVITY_RECORD = "activity_record"
 # Who sees the household activity (user ids); without it the owner of Home Assistant.
 CONF_ACTIVITY_VIEWERS = "activity_viewers"
 DEFAULT_ACTIVITY_RECORD = True
+# A tap on a notification of the Companion app opens its text in the dashboard.
+CONF_NOTIFICATION_WINDOW = "notification_window"
+DEFAULT_NOTIFICATION_WINDOW = True
 SIGNAL_SETTINGS_UPDATED = f"{DOMAIN}_settings_updated"

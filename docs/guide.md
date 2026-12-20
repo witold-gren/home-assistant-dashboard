@@ -677,6 +677,31 @@ view, or with ✕, Esc or a swipe.
 - A notification can open the same window: the address `/home-dashboard/home?camera=camera.garden&live=1` opens that
   camera, live at once with `live=1`. The address forgets it afterwards, so a reload does not open it again.
 
+### The text of a tapped notification {#a-tapped-notification}
+
+A plain notification of the Home Assistant app on a phone or an iPad (a title and a text only) used to open just the
+app when tapped, and its text could not be read again. Now a tap opens the dashboard with a window in the middle of
+the screen: the title, the time (`today, 14:32`), the whole text (bold, lists and links, as in the notifications of
+Home Assistant), the picture when it had one (`data.image`), and <b class="ui">Close</b>. Esc and a tap beside the card
+close it too. A long text scrolls inside the card. The window opens also when the app shows the dashboard already.
+
+Nothing changes in the automations. The integration adds the address of the window
+(`/<dashboard>/home?notification=<key>`, as `url` for iOS and `clickAction` for Android) to every notification of
+`notify.mobile_app_*` and `notify.notify` that has **no** `url`, `clickAction` or buttons (`actions`) of its own.
+Notifications with buttons (e.g. an alarm, an arrival), with the address of a camera or a clip, and the commands of
+the app (`clear_notification`, `request_location_update`, `TTS`, `command_*`) stay as they are, and so do their
+`group`, `tag` and sound. The address leads to the dashboard opened last on any device.
+
+The dashboard does not collect notifications: there is no list and no archive. The text is kept in Home Assistant only
+for the window to show it, **7 days** (500 at most), under a random key. An older notification from the notification
+centre shows <b class="ui">Notification gone</b>.
+
+The option of the integration *Open a tapped notification in the dashboard* (Settings → Devices & services → Home
+Dashboard → **Configure**, on at first) turns it off at once, without a restart; the notifications go out as before.
+The integration hooks into the internal notify service of `mobile_app`. When a future version of Home Assistant changes
+it, a warning `The notify service of mobile_app was not found` is written once to the log, and the notifications still
+go out, only without the window.
+
 ### Household activity {#household-activity}
 
 Home Assistant keeps no record of what anybody looks at. The dashboard does: every page and window a person opens
@@ -1877,6 +1902,7 @@ differs from the version now; *Take back as a draft* makes it the draft, to look
 | After a restart of Home Assistant today's events are missing from the status bar | Fixed: the dashboard reads them again once Home Assistant is back, and every 15 s while a calendar is still starting. If they stay missing, check that the calendar works in Home Assistant (Calendar in the sidebar). |
 | The editor shows `not a valid option at 'shared'` (or another field) | The dashboard was updated but Home Assistant still runs the old code, which does not know that field. Restart Home Assistant, then reload the editor. |
 | The question <b class="ui">Download the whole day?</b> is cut off at the top of the screen or scrolls with the list of recordings | A fault of 1.13.0 in a list scrolled down. Update the dashboard; until then scroll the list to its top and the question is in full sight. |
+| A tap on a notification opens only the app, with no window of its text | The notification has buttons or an address of its own (an alarm, a camera, a clip) and so stays as it is, the option *Open a tapped notification in the dashboard* is off, or the log has `The notify service of mobile_app was not found` (a new version of Home Assistant changed the notify service; the window comes back with an update of the dashboard). Notifications sent before this version was installed have no window either. |
 | Right after an update a part of a window is empty or something new is missing (e.g. the window <b class="ui">Choose the days</b> without its calendar) | The cache of Home Assistant gives the files it kept first and fetches the new ones behind, each on its own: the first opening after an update can mix old and new. Choose <b class="ui">Load the app afresh</b> in the side menu, or close the app and open it twice. The calendar of days works with such a mix too since 1.13.0. |
 | After a restart of Home Assistant the status bar on the left of a tablet covers the page, whose right part is cut off or under the bar | The app loaded the page in the background (screen dark or another size) and iOS did not tell the dashboard the shape of the screen changed: the bar was drawn for a tablet on its side, the page beside it for a narrower screen. Since 1.3.0 the dashboard checks it again at every resize, turn and return of the screen and puts the room of the page right by itself (and hides the menu of Home Assistant again when it comes back); it writes a warning `Layout of a page put right` to the log of Home Assistant with what it saw. On an older version load the app afresh. |
 | On an iPad the top bar of Settings (e.g. the page of an add-on) is cut off at the top and Back cannot be tapped | The Home Assistant app has a page zoom other than 100% (Settings → Companion app → General → Page zoom). Zoomed out, e.g. to 85%, the iOS app shifts some pages of Settings up by the height of the status bar; it is a bug of the app, not of the dashboard. Set 100%, or go back with a swipe from the left edge of the screen, which opens the menu of Home Assistant. |

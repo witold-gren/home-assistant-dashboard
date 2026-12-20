@@ -679,6 +679,32 @@ Esc lub gest.
 - To samo okno może otworzyć powiadomienie: adres `/home-dashboard/home?camera=camera.ogrod&live=1` otwiera tę
   kamerę, z `live=1` od razu na żywo. Potem adres o tym zapomina, więc odświeżenie nie otwiera okna drugi raz.
 
+### Treść dotkniętego powiadomienia {#a-tapped-notification}
+
+Zwykłe powiadomienie aplikacji Home Assistant na telefonie lub iPadzie (sam tytuł i tekst) po dotknięciu tylko
+otwierało aplikację, a jego treści nie dało się już przeczytać. Teraz dotknięcie otwiera dashboard z oknem na środku
+ekranu: tytuł, godzina (`dziś, 14:32`), cały tekst (z pogrubieniem, listami i linkami, jak w powiadomieniach Home
+Assistant), obrazek, gdy powiadomienie go miało (`data.image`), i przycisk <b class="ui">Zamknij</b>. Esc i
+dotknięcie obok karty też ją zamykają. Długi tekst przewija się w karcie. Okno otwiera się także wtedy, gdy aplikacja
+jest już otwarta na dashboardzie.
+
+Nie trzeba niczego zmieniać w automatyzacjach. Integracja dopisuje adres okna
+(`/<dashboard>/home?notification=<klucz>`, jako `url` dla iOS i `clickAction` dla Androida) do każdego powiadomienia
+`notify.mobile_app_*` i `notify.notify`, które **nie ma** własnego `url`, `clickAction` ani przycisków (`actions`).
+Powiadomienia z przyciskami (np. alarm, przyjazd), z adresem kamery albo klipu oraz polecenia aplikacji
+(`clear_notification`, `request_location_update`, `TTS`, `command_*`) zostają bez zmian, tak samo jak ich `group`,
+`tag` i dźwięk. Adres prowadzi do dashboardu otwartego ostatnio na którymś urządzeniu.
+
+Dashboard nie zbiera powiadomień: nie ma listy ani archiwum. Treść jest przechowywana w Home Assistant tylko po to,
+żeby okno mogło ją pokazać, **7 dni** (najwyżej 500), pod losowym kluczem. Starsze powiadomienie z centrum powiadomień
+pokazuje <b class="ui">Powiadomienie wygasło</b>.
+
+Opcja integracji *Dotknięte powiadomienie otwiera się w dashboardzie* (Ustawienia → Urządzenia i usługi → Home
+Dashboard → **Konfiguruj**, na początku włączona) wyłącza to od razu, bez restartu; powiadomienia wychodzą wtedy jak
+wcześniej. Integracja podpina się pod wewnętrzną usługę powiadomień `mobile_app`. Gdy przyszła wersja Home Assistant ją
+zmieni, w logu pojawi się raz ostrzeżenie `The notify service of mobile_app was not found`, a powiadomienia nadal będą
+wychodzić, tylko bez okna.
+
 ### Aktywność domowników {#household-activity}
 
 Home Assistant nie zapisuje, co kto przegląda. Dashboard tak: każda strona i okno, które ktoś otworzy (strona główna,
@@ -1874,6 +1900,7 @@ się od obecnej; *Przywróć jako szkic* robi z niej szkic do obejrzenia i opubl
 | Po restarcie Home Assistant z paska stanu znikają dzisiejsze wydarzenia | Naprawione: dashboard czyta je ponownie, gdy Home Assistant wróci, i co 15 s, dopóki kalendarz się uruchamia. Jeśli nadal ich brak, sprawdź, czy kalendarz działa w Home Assistant (Kalendarz w panelu bocznym). |
 | Edytor pokazuje `not a valid option at 'shared'` (albo inne pole) | Dashboard został zaktualizowany, ale Home Assistant nadal działa na starym kodzie, który tego pola nie zna. Uruchom ponownie Home Assistant, potem wczytaj edytor od nowa. |
 | Pytanie <b class="ui">Pobrać cały dzień?</b> jest ucięte u góry ekranu albo przewija się razem z listą nagrań | Błąd wersji 1.13.0 na przewiniętej liście. Zaktualizuj dashboard; do tego czasu przewiń listę do góry, a pytanie będzie całe widoczne. |
+| Dotknięcie powiadomienia otwiera tylko aplikację, bez okna z treścią | Powiadomienie ma własne przyciski albo adres (alarm, kamera, klip) i dlatego się nie zmienia, wyłączona jest opcja *Dotknięte powiadomienie otwiera się w dashboardzie*, albo w logu jest `The notify service of mobile_app was not found` (nowa wersja Home Assistant zmieniła usługę powiadomień; okno wróci z aktualizacją dashboardu). Powiadomienia wysłane przed instalacją tej wersji też nie mają okna. |
 | Zaraz po aktualizacji część okna jest pusta albo brakuje nowej funkcji (np. okno <b class="ui">Wybierz dni</b> bez kalendarza) | Pamięć podręczna Home Assistant oddaje najpierw zapamiętane pliki, a nowe pobiera w tle, każdy osobno: pierwsze otwarcie po aktualizacji może mieszać stare z nowymi. Wybierz w menu bocznym <b class="ui">Wczytaj aplikację od nowa</b> albo zamknij aplikację i otwórz ją dwa razy. Kalendarz dni od wersji 1.13.0 działa też przy takiej mieszance. |
 | Po restarcie Home Assistant lewy panel stanu na tablecie zasłania stronę, a jej prawa część jest ucięta albo chowa się pod panelem | Aplikacja wczytała stronę w tle (przy zgaszonym ekranie albo innym rozmiarze okna) i iOS nie powiadomił dashboardu, że kształt ekranu się zmienił: panel był narysowany dla tabletu w poziomie, a strona obok niego dla węższego ekranu. Od wersji 1.3.0 dashboard sprawdza to ponownie przy każdej zmianie rozmiaru, obrocie i powrocie ekranu i sam przywraca stronie miejsce (i znów chowa menu Home Assistant, gdy wróci); zapisuje wtedy w logu Home Assistant ostrzeżenie `Layout of a page put right` z tym, co zobaczył. W starszej wersji wczytaj aplikację od nowa. |
 | Na iPadzie górny pasek Ustawień (np. strony dodatku) jest ucięty u góry i nie da się kliknąć Wstecz | Aplikacja Home Assistant ma ustawione powiększenie strony inne niż 100% (Ustawienia → Aplikacja towarzysząca → Ogólne → Powiększenie strony). Przy pomniejszeniu, np. 85%, aplikacja iOS przesuwa niektóre strony Ustawień o wysokość paska stanu; to błąd aplikacji, nie dashboardu. Ustaw 100% albo wracaj gestem od lewej krawędzi ekranu, który otwiera menu Home Assistant. |

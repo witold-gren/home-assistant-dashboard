@@ -21,9 +21,11 @@ from .const import (
     CONF_ACTIVITY_RECORD,
     CONF_COLOR_MODE,
     CONF_EDITOR_IN_SIDEBAR,
+    CONF_NOTIFICATION_WINDOW,
     DEFAULT_ACTIVITY_IN_SIDEBAR,
     DEFAULT_ACTIVITY_RECORD,
     DEFAULT_EDITOR_IN_SIDEBAR,
+    DEFAULT_NOTIFICATION_WINDOW,
     DOMAIN,
 )
 
@@ -64,12 +66,14 @@ class HomeDashboardOptionsFlow(OptionsFlow):
         in_sidebar = options.get(CONF_EDITOR_IN_SIDEBAR, DEFAULT_EDITOR_IN_SIDEBAR)
         activity_in_sidebar = options.get(CONF_ACTIVITY_IN_SIDEBAR, DEFAULT_ACTIVITY_IN_SIDEBAR)
         activity_record = options.get(CONF_ACTIVITY_RECORD, DEFAULT_ACTIVITY_RECORD)
+        notification_window = options.get(CONF_NOTIFICATION_WINDOW, DEFAULT_NOTIFICATION_WINDOW)
         schema = vol.Schema(
             {
                 vol.Required(CONF_COLOR_MODE, default=current): selector,
                 vol.Required(CONF_EDITOR_IN_SIDEBAR, default=in_sidebar): BooleanSelector(),
                 vol.Required(CONF_ACTIVITY_IN_SIDEBAR, default=activity_in_sidebar): BooleanSelector(),
                 vol.Required(CONF_ACTIVITY_RECORD, default=activity_record): BooleanSelector(),
+                vol.Required(CONF_NOTIFICATION_WINDOW, default=notification_window): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

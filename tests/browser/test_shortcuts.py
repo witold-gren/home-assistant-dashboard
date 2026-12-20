@@ -37,6 +37,13 @@ ADMIN_MOUNT = """async ({ dashboard, page, admin }) => {
             if (message.type === "lovelace/config") {
                 return { strategy: { type: "custom:home-dashboard", ...dashboard } };
             }
+            // The text of a notification tapped (window.notificationTexts by key), and a signed address of a picture.
+            if (message.type === "home_dashboard/notification/get") {
+                window.asked = [...(window.asked ?? []), message.key];
+                if (window.notificationHeld) await window.notificationHeld;
+                return window.notificationTexts?.[message.key] ?? { expired: true };
+            }
+            if (message.type === "auth/sign_path") return { path: `${message.path}?authSig=x` };
             // What the household opens goes to a list of its own: the tests of saving count only what is saved.
             if (message.type === "home_dashboard/activity/seen") { window.seen.push(message); return null; }
             if (!["frontend/get_user_data", "config/auth/list", "config/entity_registry/get_entries"].includes(message.type)) window.saved.push(message);

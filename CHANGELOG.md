@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0 (2026-12-20)
+
+- **A tapped notification opens its text**: a plain notification of the Home Assistant app (no buttons and no address
+  of its own) gets the address of a dashboard window with its title, time, text and picture; the window closes with a
+  button, Esc or a tap beside it. Nothing changes in the automations. The text is kept 7 days for it only, never
+  listed; an option of the integration turns it off.
+- The list of recordings on a camera's card says "Loading data from the card…" while the camera is asked.
+
 ## 1.14.0 (2026-12-17)
 
 - **A way out of a live view that does not come**: a button on the picture clears everything the app holds, as closing

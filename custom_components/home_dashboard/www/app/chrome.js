@@ -35,6 +35,7 @@ import { createUsageReporter, windowName } from "./usage.js";
 import { splitSave, writePeek } from "./variants.js";
 import { reloadApp } from "./reload.js";
 import { showMessage } from "./message.js";
+import { addressWithoutNotification, notificationFromAddress, showNotification } from "./notification-window.js";
 
 // The same key as main.js: chrome.js must not import main.js, which defines every element.
 const SKIP_REVIEW_KEY = "home-dashboard-skip-review";
@@ -376,6 +377,7 @@ export class HomeDashboardChrome extends LitElement {
     this._watchSettings();
     this._watchCameras();
     this._openCameraFromAddress();
+    this._openNotificationFromAddress();
   }
 
   _onPrefs = () => {
@@ -600,6 +602,17 @@ export class HomeDashboardChrome extends LitElement {
     if (!entityId) return;
     // After the page has its first picture, so the window rises over it, not over an empty screen.
     requestAnimationFrame(() => this.open({ type: "sheet", sheet: { kind: "camera", entityId, startLive: asked.live } }));
+  }
+
+  // A tap on a notification of the Companion app opens the dashboard at ?notification=<key>: its text in a window,
+  // once. Also when the app is open already: the address changes then, and this runs again.
+  _openNotificationFromAddress() {
+    if (!this.hass || previewMode()) return;
+    const key = notificationFromAddress();
+    if (!key) return;
+    window.history.replaceState(window.history.state, "", addressWithoutNotification());
+    const root = this.shadowRoot ?? this.renderRoot;
+    requestAnimationFrame(() => showNotification(root, this.hass, key, { navigate: navigateTo }));
   }
 
   _applySettings({ color_mode: mode, activity_record: record, activity_viewer: viewer }) {

@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import DOMAIN
+from .notification_window import remember_dashboard
 
 HOME = "home"
 ROOM_PREFIX = "room:"
@@ -319,6 +320,8 @@ async def websocket_mine(hass, connection, msg) -> None:
     editor = _editor()
     store = editor.store_of(hass)
     dashboard = store.dashboard(msg["url_path"])
+    # A tap on a notification opens this dashboard, the one opened last.
+    remember_dashboard(hass, msg["url_path"])
     token = _token(connection)
     key = device_key(msg.get("device_id"), token)
     user = connection.user.id if connection.user else None

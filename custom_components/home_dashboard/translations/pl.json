@@ -19,12 +19,14 @@
           "color_mode": "Tryb kolorów",
           "editor_in_sidebar": "Pokazuj edytor w pasku bocznym",
           "activity_in_sidebar": "Pokazuj Aktywność domowników w pasku bocznym",
-          "activity_record": "Zapisuj aktywność domowników"
+          "activity_record": "Zapisuj aktywność domowników",
+          "notification_window": "Dotknięte powiadomienie otwiera się w dashboardzie"
         },
         "data_description": {
           "editor_in_sidebar": "Panel Edytor dashboardu (tylko dla administratorów). Ukryty nadal otwiera się pod adresem /home-dashboard-editor.",
           "activity_in_sidebar": "Panel Aktywność domowników (administratorzy; dane tylko dla właściciela). Ukryty nadal otwiera się pod adresem /home-dashboard-activity.",
-          "activity_record": "Dashboardy zapisują strony i okna, które otwiera każda osoba, przez 30 dni, dla panelu Aktywność domowników. Wyłączone: nic nowego się nie zapisuje; to, co zapisane, znika po 30 dniach."
+          "activity_record": "Dashboardy zapisują strony i okna, które otwiera każda osoba, przez 30 dni, dla panelu Aktywność domowników. Wyłączone: nic nowego się nie zapisuje; to, co zapisane, znika po 30 dniach.",
+          "notification_window": "Zwykłe powiadomienie aplikacji Companion (bez własnego adresu i przycisków) dostaje adres okna dashboardu z jego treścią; dotknięcie go otwiera to okno. Treść jest przechowywana 7 dni tylko w tym celu i nigdzie nie jest wyświetlana jako lista. Powiadomienia z przyciskami albo własnym adresem się nie zmieniają."
         }
       }
     }

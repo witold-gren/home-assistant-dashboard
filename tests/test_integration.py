@@ -60,6 +60,7 @@ async def test_colours_default_to_the_system_setting(hass: HomeAssistant, entry:
         "editor_in_sidebar": True,
         "activity_in_sidebar": True,
         "activity_record": True,
+        "notification_window": True,
     }
 
 
@@ -70,6 +71,7 @@ async def test_chosen_colours_are_saved_and_shown_again(hass: HomeAssistant, ent
         "editor_in_sidebar": False,
         "activity_in_sidebar": False,
         "activity_record": False,
+        "notification_window": False,
     }
     result = await hass.config_entries.options.async_configure(result["flow_id"], chosen)
     assert result["type"] is FlowResultType.CREATE_ENTRY

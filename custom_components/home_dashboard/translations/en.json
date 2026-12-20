@@ -19,12 +19,14 @@
           "color_mode": "Colour mode",
           "editor_in_sidebar": "Show the editor in the sidebar",
           "activity_in_sidebar": "Show Household activity in the sidebar",
-          "activity_record": "Write down the household activity"
+          "activity_record": "Write down the household activity",
+          "notification_window": "Open a tapped notification in the dashboard"
         },
         "data_description": {
           "editor_in_sidebar": "The Dashboard editor panel (administrators only). Hidden, it still opens at /home-dashboard-editor.",
           "activity_in_sidebar": "The Household activity panel (administrators; its data only for the owner). Hidden, it still opens at /home-dashboard-activity.",
-          "activity_record": "The dashboards write down the pages and windows each person opens, kept 30 days for the Household activity panel. Off: nothing new is written; what was written goes away after 30 days."
+          "activity_record": "The dashboards write down the pages and windows each person opens, kept 30 days for the Household activity panel. Off: nothing new is written; what was written goes away after 30 days.",
+          "notification_window": "A plain notification of the Companion app (no address and no buttons of its own) gets the address of a dashboard window with its text; a tap on it opens that window. The text is kept 7 days for it, and nowhere listed. Notifications with buttons or an address of their own do not change."
         }
       }
     }
